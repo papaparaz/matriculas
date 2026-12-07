@@ -1399,24 +1399,53 @@ function renderKeyboard() {
   }
 }
 
+// Un toque en el hueco entre teclas cuenta como la tecla más cercana (en el iPhone no se pierde ninguna pulsación).
+function nearestKey(e) {
+  const k = e.target.closest && e.target.closest(".key");
+  if (k) return k;
+  let best = null, bd = Infinity;
+  for (const key of $("keyboard").querySelectorAll(".key")) {
+    const r = key.getBoundingClientRect();
+    const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+    const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+    const d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = key; }
+  }
+  return bd < 30 * 30 ? best : null;
+}
+// Al pulsar una letra se ve ampliada encima del dedo, como en el teclado del iPhone.
+const keyPop = document.createElement("div");
+keyPop.id = "key-pop";
+document.body.appendChild(keyPop);
+let keyPopTimer = null;
+function showKeyPop(k) {
+  if (k.dataset.k.length !== 1) return;
+  const r = k.getBoundingClientRect();
+  keyPop.textContent = k.dataset.k;
+  keyPop.classList.toggle("plate", k.classList.contains("plate"));
+  keyPop.style.left = r.left + r.width / 2 + "px";
+  keyPop.style.top = r.top + "px";
+  keyPop.classList.add("on");
+  clearTimeout(keyPopTimer);
+  keyPopTimer = setTimeout(() => keyPop.classList.remove("on"), 160);
+}
+
+let backRepeat = null;
 $("keyboard").addEventListener("pointerdown", (e) => {
-  const k = e.target.closest(".key");
+  const k = nearestKey(e);
   if (!k) return;
   e.preventDefault();
   k.classList.add("down");
   setTimeout(() => k.classList.remove("down"), 90);
+  showKeyPop(k);
   pressKey(k.dataset.k);
+  if (k.dataset.k === "back") {
+    clearInterval(backRepeat);
+    const started = Date.now();
+    backRepeat = setInterval(() => { if (Date.now() - started > 400) pressKey("back"); }, 70);
+  }
 });
-
-let backRepeat = null;
-$("keyboard").addEventListener("pointerdown", (e) => {
-  const k = e.target.closest(".key");
-  if (!k || k.dataset.k !== "back") return;
-  clearInterval(backRepeat);
-  const started = Date.now();
-  backRepeat = setInterval(() => { if (Date.now() - started > 400) pressKey("back"); }, 70);
-});
-for (const ev of ["pointerup", "pointercancel", "pointerleave"]) $("keyboard").addEventListener(ev, () => clearInterval(backRepeat));
+for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => clearInterval(backRepeat));
 
 document.addEventListener("keydown", (e) => {
   if (current !== "game" || !game) return;
@@ -1604,7 +1633,12 @@ function startVoice(retry) {
   if (!retry) voice.retried = false;
   setMicState("starting");
   if (!retry) setMsg("", "");
-  if (voice.native) return window.AndroidVoice.start();
+  if (voice.native) {
+    if (window.AndroidVoice.setHints) {
+      try { window.AndroidVoice.setHints(JSON.stringify(voiceHints())); } catch (e) { }
+    }
+    return window.AndroidVoice.start();
+  }
   const r = new WebSpeech();
   r.lang = "es-ES";
   r.interimResults = true;
@@ -1694,7 +1728,9 @@ function handleSpoken(texts) {
   if (!game || !game.running || game.paused) return;
   const p = curPlate();
   const isNew = (n) => p.solSet.has(n) && !game.foundSet.has(n);
-  const alts = texts.map((t) => spokenWords(t, p));
+  // Lo que se oye igual pero se escribe distinto («baca»/«vaca», «hola»/«ola», «caza»/«casa»…) se corrige
+  // a la palabra válida de la matrícula que suena igual.
+  const alts = texts.map((t) => spokenWords(t, p).map((w) => (isNew(w) ? w : soundFix(w, p, isNew) || w)));
   // La primera alternativa que tenga alguna palabra válida; en el modo clásico se envían todas las que traiga
   // (así se pueden dictar varias seguidas), pero no se mezclan alternativas distintas.
   const best = alts.find((a) => a.some(isNew));
@@ -1717,6 +1753,44 @@ function handleSpoken(texts) {
   game.rejected = false;
   renderInput();
   submitWord();
+}
+
+// Clave de pronunciación en español: b/v, h muda, ll/y, c/z/s, g/j, qu/k, letras dobles…
+function soundKey(n) {
+  return n.replace(/ch/g, "ç").replace(/h/g, "").replace(/[vw]/g, "b").replace(/ll/g, "y")
+    .replace(/qu/g, "k").replace(/gu(?=[ei])/g, "ğ").replace(/g(?=[ei])/g, "j").replace(/ğ/g, "g")
+    .replace(/c(?=[ei])/g, "s").replace(/z/g, "s").replace(/c/g, "k").replace(/x/g, "ks")
+    .replace(/y$/, "i").replace(/(.)\1+/g, "$1");
+}
+// Distancia de edición limitada a 1 (para palabras largas mal oídas en una letra).
+function within1(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, diff = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++diff > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return diff + (a.length - i) + (b.length - j) <= 1;
+}
+function soundFix(w, p, isNew) {
+  if (w.length < 3) return null;
+  if (!p.soundMap) {
+    p.soundMap = new Map();
+    for (const i of p.sols) { const k = soundKey(NORMS[i]); if (!p.soundMap.has(k)) p.soundMap.set(k, []); p.soundMap.get(k).push(NORMS[i]); }
+  }
+  const k = soundKey(w);
+  const same = (p.soundMap.get(k) || []).find(isNew);
+  if (same) return same;
+  if (k.length < 6) return null;
+  for (const [k2, list] of p.soundMap) if (within1(k, k2)) { const n = list.find(isNew); if (n) return n; }
+  return null;
+}
+// Palabras válidas aún sin decir, para que el reconocedor del móvil las tenga en cuenta (las más cortas primero).
+function voiceHints() {
+  if (!game || !game.running) return [];
+  const p = curPlate();
+  return p.sols.filter((i) => !isProper(i) && !game.foundSet.has(NORMS[i])).slice(0, 100).map((i) => DISPS[i]);
 }
 
 // Palabras de una alternativa, juntando las que el reconocedor parte en dos («mi asma» -> miasma).
