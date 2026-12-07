@@ -827,7 +827,7 @@ function carSVG(color, digits, letters, night, bigPlate) {
   <circle cx="160" cy="120" r="8" fill="#d9dde3" stroke="#8a9099" stroke-width="2"/>
   <rect x="12" y="148" width="296" height="44" rx="14" fill="#26272c"/>
   <rect x="80" y="149" width="160" height="40" rx="5" fill="#1a1b1f"/>
-  <g${bigPlate ? ' transform="translate(160 168.5) scale(1.7) translate(-160 -168.5)"' : ""}>
+  <g${bigPlate ? ' display="none"' : ""}>
     <rect x="84" y="151" width="152" height="35" rx="4" fill="#fdfdfd" stroke="#111" stroke-width="2"/>
     <path d="M85 152 h17 v33 h-17 a3 3 0 0 1 -0 0 Z" fill="#1f4fbf"/>
     ${stars}
@@ -1293,7 +1293,7 @@ function drawLot(canvas, W, H) {
 function renderLot() {
   const lot = $("lot"), night = THEMES[WORLDS[game.world].theme].night;
   lot.innerHTML = `<canvas id="lot-bg"></canvas>` + game.plates.map((p, i) =>
-    `<button class="bay" data-i="${i}"><div class="bay-car">${carSVG(p.color, p.digits, p.combo, night, true)}</div><div class="bay-word"></div></button>`).join("");
+    `<button class="bay" data-i="${i}"><div class="bay-car">${carSVG(p.color, p.digits, p.combo, night, true)}</div><div class="bay-plate"><i>E</i><span>${p.digits}</span><b>${p.combo}</b></div><div class="bay-word"></div></button>`).join("");
   layoutLot();
   updateLot();
 }
@@ -1306,6 +1306,12 @@ function layoutLot() {
   if (!W || !H) return;
   drawLot(cv, W, H);
   const geo = lotGeometry(W, H);
+  // Todas las matrículas del mismo tamaño (las de la fila de atrás no se ven más pequeñas): el ancho
+  // de la matrícula es el de la carrocería de un coche de la fila de atrás.
+  const backBottom = geo.rows[0].y1 - (geo.rows[0].y1 - geo.rows[0].y0) * 0.06;
+  const plateW = geo.bayW(backBottom) * 0.9 * 0.86, plateH = plateW * 0.27;
+  lot.style.setProperty("--plate-w", plateW + "px");
+  lot.style.setProperty("--plate-h", plateH + "px");
   lot.querySelectorAll(".bay").forEach((b, i) => {
     const r = geo.rows[Math.floor(i / 3)], u = (i % 3) - 1;
     const bottom = r.y1 - (r.y1 - r.y0) * 0.06;
@@ -1372,7 +1378,8 @@ $("skip-btn").addEventListener("click", () => {
 
 /* ---------- Teclado ---------- */
 
-const KB_ROWS = ["QWERTYUIOP", "ASDFGHJKLÑ", "<ZXCVBNM>"];
+// Como el teclado del iPhone (WhatsApp): borrar abajo a la derecha; «aceptar» en el sitio de las mayúsculas.
+const KB_ROWS = ["QWERTYUIOP", "ASDFGHJKLÑ", ">ZXCVBNM<"];
 function renderKeyboard() {
   const kb = $("keyboard");
   kb.innerHTML = "";

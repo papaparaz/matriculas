@@ -68,6 +68,15 @@ body.type-parking.mode-game #lot { display: block; }
 .bay-word { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) rotate(-6deg); background: var(--good); color: #062a14; font-weight: 800;
   border-radius: 8px; padding: 2px 8px; font-size: 14px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
 .bay-word:empty { display: none; }
+/* Matrícula de los coches aparcados: igual en todos, números pequeños y letras grandes */
+.bay-plate { position: absolute; left: 50%; top: 75.9%; width: var(--plate-w, 100px); height: var(--plate-h, 27px); transform: translate(-50%, -50%);
+  display: flex; align-items: center; background: #fdfdfd; border: 2px solid #111; border-radius: 4px; overflow: hidden; color: #111;
+  font-family: "Roboto Condensed", "Arial Narrow", sans-serif; font-weight: 800; line-height: 1; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.bay-plate i { align-self: stretch; width: 11%; background: #1f4fbf; color: #fff; font-style: normal; font-size: calc(var(--plate-h, 27px) * .32);
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; }
+.bay-plate span { font-size: calc(var(--plate-h, 27px) * .48); margin: 0 4% 0 5%; opacity: .8; }
+.bay-plate b { flex: 1; text-align: center; font-size: calc(var(--plate-h, 27px) * .78); letter-spacing: .03em; padding-right: 3%; }
+.bay.done .bay-plate { opacity: .7; }
 @keyframes bob { from { transform: translateY(0) rotate(-.25deg); } to { transform: translateY(-1.5%) rotate(.25deg); } }
 @keyframes arrive {
   from { transform: translate(-50%, 70%) scale(1.6); }
