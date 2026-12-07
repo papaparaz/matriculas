@@ -2185,8 +2185,8 @@ menuTrack.preload = "auto";
 function musicUpdate() {
   let want = null;
   if (save.settings.music && !document.hidden) {
-    if (current === "game" && game) want = game.running && !game.paused && !voice.listening ? WORLDS[game.world].theme : null;
-    else want = "menu";
+    // Durante la partida no suena música (lo pidió Pepe): solo su tema en los menús.
+    if (current !== "game") want = "menu";
   }
   if (want && !musicCtx()) want = null;
   // En los menús suena el tema de Pepe tal cual (musica-inicio.mp3); en la partida, la música del juego.
