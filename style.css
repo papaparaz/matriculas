@@ -240,6 +240,9 @@ body.type-parking.mode-game #lot { display: block; }
 #msg { height: 24px; line-height: 24px; text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); flex: none; }
 #msg.bad { color: var(--bad); }
 #msg.good { color: var(--good); }
+#msg.info { color: var(--text); height: auto; min-height: 24px; line-height: 1.35; padding: 2px 8px; }
+#msg.info::before { content: "i"; display: inline-block; width: 18px; height: 18px; line-height: 18px; margin-right: 6px; border-radius: 50%;
+  background: #3d8bfd; color: #fff; font: italic 800 13px/18px Georgia, serif; text-align: center; vertical-align: 1px; }
 #found-list { flex: 1; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding-bottom: 8px; }
 .word-chip { background: var(--card); border-radius: 10px; padding: 4px 9px; font-weight: 700; font-size: 15px; animation: pop .3s; }
 .word-chip.proper { font-style: italic; background: #3b2d57; }

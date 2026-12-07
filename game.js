@@ -1125,10 +1125,10 @@ function startGame(cfg) {
   $("found-list").innerHTML = "";
   $("skip-btn").style.display = game.type === "overtake" ? "" : "none";
   updatePlateInfo();
-  const c = p.combo, mic = voice.supported ? " · escribe o dicta 🎤" : "";
-  setMsg(game.type === "words" ? `${c[0]}, ${c[1]} y ${c[2]} en ese orden` + mic
-    : game.type === "overtake" ? "Una palabra para adelantar a cada coche" + mic
-    : "Toca un coche y escribe una palabra con su matrícula", "");
+  // Aviso informativo (con una «i») para que se entienda sin leer las instrucciones.
+  setMsg(game.type === "words" ? "Forma palabras con estas tres consonantes"
+    : game.type === "overtake" ? "Forma una palabra con estas tres consonantes"
+    : "Toca un coche y forma una palabra con su matrícula", "info");
   updateHud();
   renderInput();
   showModeIntro();
