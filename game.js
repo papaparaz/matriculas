@@ -33,7 +33,7 @@ const MODES = {
   overtake: { name: "Adelantar", ico: "»",  desc: "Una palabra por coche para adelantarlo" },
   parking:  { name: "Aparcar",   ico: "P",  desc: "Una palabra para cada coche aparcado" },
 };
-const STAGE_MODES = ["words", "overtake", "words", "parking", "overtake", "words"];
+const STAGE_MODES = ["overtake", "words", "parking", "overtake", "words", "parking"]; // siempre Adelantar, Palabras, Aparcar
 const STAGES_PER_WORLD = STAGE_MODES.length;
 const PARKING_CARS = 6;
 const PARKING_EXTRA_TIME = 30; // los aparcamientos tienen más tiempo: son seis matrículas
