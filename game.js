@@ -791,7 +791,7 @@ const DRAW = {
 const CAR_COLORS = ["#d7263d", "#1b75d0", "#f2c230", "#2e933c", "#f1f1f1", "#2b2d42", "#ff7f2a", "#7d3c98", "#b8bec6", "#0fa3a3"];
 
 let svgUid = 0;
-function carSVG(color, digits, letters, night) {
+function carSVG(color, digits, letters, night, bigPlate) {
   // Cada SVG lleva sus propios ids: si no, varios coches en pantalla compartirían degradados (y color).
   const u = "c" + (++svgUid);
   const dark = shade(color, -0.3), light = shade(color, 0.25);
@@ -827,7 +827,7 @@ function carSVG(color, digits, letters, night) {
   <circle cx="160" cy="120" r="8" fill="#d9dde3" stroke="#8a9099" stroke-width="2"/>
   <rect x="12" y="148" width="296" height="44" rx="14" fill="#26272c"/>
   <rect x="80" y="149" width="160" height="40" rx="5" fill="#1a1b1f"/>
-  <g>
+  <g${bigPlate ? ' transform="translate(160 168.5) scale(1.7) translate(-160 -168.5)"' : ""}>
     <rect x="84" y="151" width="152" height="35" rx="4" fill="#fdfdfd" stroke="#111" stroke-width="2"/>
     <path d="M85 152 h17 v33 h-17 a3 3 0 0 1 -0 0 Z" fill="#1f4fbf"/>
     ${stars}
@@ -835,9 +835,9 @@ function carSVG(color, digits, letters, night) {
     <text x="169" y="179" font-size="27" font-weight="700" fill="#111" text-anchor="middle" textLength="124" lengthAdjust="spacingAndGlyphs"
       font-family="'Roboto Condensed','sans-serif-condensed','Arial Narrow',sans-serif">${digits}&#160;${letters}</text>
   </g>
-  <ellipse cx="256" cy="194" rx="9" ry="5" fill="#555" stroke="#333" stroke-width="2"/>
+  ${bigPlate ? "" : `<ellipse cx="256" cy="194" rx="9" ry="5" fill="#555" stroke="#333" stroke-width="2"/>
   <circle class="exhaust" cx="252" cy="200" r="7" fill="rgba(210,210,215,.6)"/>
-  <circle class="exhaust e2" cx="250" cy="202" r="6" fill="rgba(210,210,215,.5)"/>
+  <circle class="exhaust e2" cx="250" cy="202" r="6" fill="rgba(210,210,215,.5)"/>`}
 </svg>`;
 }
 
@@ -1293,7 +1293,7 @@ function drawLot(canvas, W, H) {
 function renderLot() {
   const lot = $("lot"), night = THEMES[WORLDS[game.world].theme].night;
   lot.innerHTML = `<canvas id="lot-bg"></canvas>` + game.plates.map((p, i) =>
-    `<button class="bay" data-i="${i}"><div class="bay-car">${carSVG(p.color, p.digits, p.combo, night)}</div><div class="bay-word"></div></button>`).join("");
+    `<button class="bay" data-i="${i}"><div class="bay-car">${carSVG(p.color, p.digits, p.combo, night, true)}</div><div class="bay-word"></div></button>`).join("");
   layoutLot();
   updateLot();
 }
