@@ -1,0 +1,15 @@
+{
+  "name": "Matrículas",
+  "short_name": "Matrículas",
+  "description": "Forma palabras con las letras de la matrícula",
+  "lang": "es",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14182b",
+  "theme_color": "#14182b",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

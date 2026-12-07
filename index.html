@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14182b">
+<title>Matrículas</title>
+<!-- Para instalarla en iPhone/Android como app web («Añadir a pantalla de inicio»). -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Matrículas">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Escena animada compartida (portada y partida) -->
+  <div id="stage">
+    <canvas id="scene"></canvas>
+    <div id="car-wrap"><div id="car"></div></div>
+    <div id="lot"></div>
+    <div id="float-layer"></div>
+  </div>
+
+  <!-- PORTADA -->
+  <section id="home" class="screen">
+    <div class="home-title">
+      <h1 aria-label="Matrículas"><span class="hl">M</span>a<span class="hl">T</span>rí<span class="hl">C</span>ulas</h1>
+      <p>Forma palabras con las letras de la matrícula</p>
+    </div>
+    <button class="icon-btn music-btn home-music" aria-label="Quitar la música"><span>♪</span></button>
+    <div class="home-menu">
+      <div class="home-stars"><span class="star">★</span> <b id="home-stars">0</b> / <span id="home-stars-max">0</span></div>
+      <button class="btn big primary" data-go="map">Jugar</button>
+      <div class="row">
+        <button class="btn big" data-go="free">Partida libre</button>
+        <button class="btn big" data-go="dict">Buscar palabras</button>
+      </div>
+      <div class="row">
+        <button class="btn" data-go="help">Cómo se juega</button>
+        <button class="btn" data-go="settings">Ajustes</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAPA DE MUNDOS -->
+  <section id="map" class="screen panel">
+    <header class="bar">
+      <button class="icon-btn" data-back>‹</button>
+      <h2>Rutas</h2>
+      <div class="bar-right"><span class="star">★</span> <b id="map-stars">0</b></div>
+    </header>
+    <div class="legend"><span><i class="mode-ico m-words">Aa</i> Palabras</span><span><i class="mode-ico m-overtake">»</i> Adelantar</span><span><i class="mode-ico m-parking">P</i> Aparcar</span></div>
+    <div id="worlds" class="scroll"></div>
+  </section>
+
+  <!-- PARTIDA LIBRE -->
+  <section id="free" class="screen panel">
+    <header class="bar">
+      <button class="icon-btn" data-back>‹</button>
+      <h2>Partida libre</h2>
+      <div class="bar-right"></div>
+    </header>
+    <div class="scroll">
+      <div id="free-modes" class="seg">
+        <button data-mode="words">Palabras</button><button data-mode="overtake">Adelantar</button><button data-mode="parking">Aparcar</button>
+      </div>
+      <p class="lead"><span id="free-mode-desc"></span> Matrículas al azar con la dificultad que elijas (solo las rutas que ya has desbloqueado).</p>
+      <div id="free-list"></div>
+    </div>
+  </section>
+
+  <!-- BUSCADOR: escribe tres consonantes y salen las palabras del diccionario -->
+  <section id="dict" class="screen panel">
+    <header class="bar">
+      <button class="icon-btn" data-back>‹</button>
+      <h2>Buscar palabras</h2>
+      <div class="bar-right"></div>
+    </header>
+    <div class="scroll">
+      <p class="lead">Escribe tres consonantes, como las de una matrícula, y verás todas las palabras que salen con ellas en ese orden.</p>
+      <div class="dict-plate"><i>E</i><input id="dict-input" type="text" maxlength="3" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="BCD" aria-label="Tres consonantes"></div>
+      <p id="dict-sub" class="dict-sub"></p>
+      <div id="dict-results"></div>
+    </div>
+  </section>
+
+  <!-- AYUDA -->
+  <section id="help" class="screen panel">
+    <header class="bar">
+      <button class="icon-btn" data-back>‹</button>
+      <h2>Cómo se juega</h2>
+      <div class="bar-right"></div>
+    </header>
+    <div class="scroll prose">
+      <p>Las matrículas españolas llevan <b>tres consonantes</b> (nunca vocales, ni Ñ, ni Q). Tienes que formar palabras que contengan esas tres letras <b>en el mismo orden</b>, aunque haya otras letras entre medias.</p>
+      <div class="example">
+        <div class="mini-plate"><i>E</i>4271 <b>BCD</b></div>
+        <p><b>a<u>b</u>ani<u>c</u>a<u>d</u>o</b> ✔ &nbsp; <b><u>b</u>us<u>c</u>a<u>d</u>or</b> ✔<br><b>dobc...</b> ✘ (orden incorrecto)</p>
+      </div>
+      <p>Solo valen palabras que aparecen en el <b>diccionario de la RAE</b> (lemas y sus femeninos: <i>ladrón, ladrona</i>). No valen plurales ni formas verbales conjugadas. Las tildes no hacen falta.</p>
+      <p>Puedes <b>escribir</b> las palabras con el teclado o <b>dictarlas</b> con el micrófono 🎤: un <b>toque</b> escucha hasta que te callas; si lo <b>mantienes pulsado</b>, escucha todo el rato y puedes decir varias palabras seguidas hasta que lo sueltes. La primera vez el móvil te pedirá permiso para usar el micrófono (en iPhone hace falta tener Siri y dictado activados).</p>
+      <h3>Tipos de pantalla</h3>
+      <ul>
+        <li><b>Aa Palabras:</b> una sola matrícula; forma todas las palabras que puedas antes de que acabe el tiempo.</li>
+        <li><b>» Adelantar:</b> basta con una palabra por coche. Cada acierto adelanta al coche y aparece otro con otra matrícula. ¡Adelanta a todos los que puedas! Si te atascas, «Saltar» pasa al siguiente coche pero cuesta 5 segundos.</li>
+        <li><b>P Aparcar:</b> seis coches aparcados en batería. Toca un coche y di una palabra con su matrícula; resuélvelos todos antes de que acabe el tiempo.</li>
+      </ul>
+      <p>También valen <b>nombres propios</b>: nombres y apellidos frecuentes (<i>Patricia, Martínez</i>), municipios, provincias y países (<i>Teruel, Japón</i>). Valen <b>la mitad de puntos</b> y se pueden desactivar en Ajustes.</p>
+      <h3>Puntuación</h3>
+      <ul>
+        <li><b>Valor de las letras:</b> cada consonante vale más cuanto menos se usa en español.
+          <div id="letter-values"></div></li>
+        <li><b>Rareza de la matrícula:</b> cuantas menos palabras se puedan formar, mayor multiplicador (de ×1 a ×4).</li>
+        <li><b>Palabras cortas:</b> las palabras cortas suman más, y la más corta posible lleva un ×1,5 extra.</li>
+        <li><b>Nombres propios:</b> ×0,5.</li>
+        <li><b>Misma familia:</b> si ya has dicho una palabra de la misma raíz (<i>morder</i> → <i>mordido, mordida</i>), la nueva vale la mitad. Compensa buscar palabras distintas.</li>
+      </ul>
+      <h3>Rutas y pantallas</h3>
+      <p>Cada ruta tiene 6 pantallas de los tres tipos. Consigue al menos <span class="star">★</span> para desbloquear la siguiente pantalla, y supera las 6 para abrir la siguiente ruta. Cada ruta es más difícil: matrículas con menos soluciones y menos tiempo. Las matrículas cambian cada vez que juegas.</p>
+      <p>Al acabar el tiempo verás <b>todas las palabras</b> que se podían formar. Toca cualquiera para ver su definición en la RAE.</p>
+    </div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section id="settings" class="screen panel">
+    <header class="bar">
+      <button class="icon-btn" data-back>‹</button>
+      <h2>Ajustes</h2>
+      <div class="bar-right"></div>
+    </header>
+    <div class="scroll">
+      <label class="toggle"><span>Música</span><input type="checkbox" id="opt-music"><i></i></label>
+      <label class="toggle"><span>Sonido<small>Efectos de acierto, fallo y teclas</small></span><input type="checkbox" id="opt-sound"><i></i></label>
+      <label class="toggle"><span>Vibración</span><input type="checkbox" id="opt-vib"><i></i></label>
+      <label class="toggle"><span>Nombres propios<small>Personas, pueblos y países. Puntúan la mitad.</small></span><input type="checkbox" id="opt-proper"><i></i></label>
+      <button class="btn danger" id="reset-progress">Borrar progreso</button>
+      <p class="small">Diccionario: lemas del Diccionario de la lengua española (RAE), <span id="dict-size"></span> palabras utilizables. Nombres propios: <span id="proper-size"></span> (nombres y apellidos frecuentes del INE, municipios, provincias, comunidades y países).</p>
+    </div>
+  </section>
+
+  <!-- PARTIDA -->
+  <section id="game" class="screen">
+    <header class="hud">
+      <button class="icon-btn" id="pause-btn">II</button>
+      <div class="hud-mid">
+        <div class="hud-title" id="hud-title"></div>
+        <div class="timebar"><i id="timebar"></i></div>
+      </div>
+      <div class="hud-score"><b id="hud-score">0</b><small id="hud-time">90</small></div>
+    </header>
+    <div class="spacer"></div>
+    <div class="info-row">
+      <span class="chip" id="chip-letters"></span>
+      <span class="chip" id="chip-rarity"></span>
+      <span class="chip" id="chip-found">0 palabras</span>
+    </div>
+    <div class="play-area">
+      <div class="input-row">
+        <div id="input-box"><span id="input-text"></span><span class="caret"></span></div>
+        <button id="skip-btn" aria-label="Saltar coche">Saltar<small>−5 s</small></button>
+        <button id="mic-btn" aria-label="Dictar palabra (mantén pulsado para seguir escuchando)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/>
+          </svg>
+        </button>
+      </div>
+      <div id="msg"></div>
+      <div id="found-list"></div>
+    </div>
+    <div id="keyboard"></div>
+  </section>
+
+  <!-- PAUSA -->
+  <div id="pause" class="overlay">
+    <div class="card">
+      <h2>Pausa</h2>
+      <button class="btn big primary" id="resume-btn">Continuar</button>
+      <button class="btn music-btn pause-music"><span>♪</span> Música</button>
+      <button class="btn" id="giveup-btn">Terminar y ver soluciones</button>
+      <button class="btn" id="quit-btn">Salir al menú</button>
+    </div>
+  </div>
+
+  <!-- RESULTADOS -->
+  <div id="results" class="overlay">
+    <div class="card results-card">
+      <div class="res-head">
+        <div class="res-plate" id="res-plate"></div>
+        <div class="res-stars" id="res-stars"></div>
+        <div class="res-score"><b id="res-score">0</b> puntos</div>
+        <div class="res-sub" id="res-sub"></div>
+        <div class="res-unlock" id="res-unlock"></div>
+      </div>
+      <div class="res-sol-title" id="res-sol-title"></div>
+      <div id="solutions" class="scroll"></div>
+      <div class="res-buttons">
+        <button class="btn" id="res-map">Menú</button>
+        <button class="btn" id="res-retry">Otra vez</button>
+        <button class="btn primary" id="res-next">Siguiente</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirm" class="overlay">
+    <div class="card">
+      <p id="confirm-text"></p>
+      <div class="row">
+        <button class="btn" id="confirm-no">Cancelar</button>
+        <button class="btn danger" id="confirm-yes">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="loading">Cargando diccionario…</div>
+</div>
+<script src="words.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
