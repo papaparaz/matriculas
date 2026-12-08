@@ -1127,14 +1127,16 @@ function startGame(cfg) {
   $("skip-btn").style.display = game.type === "overtake" ? "" : "none";
   updatePlateInfo();
   // Aviso informativo (con una «i») para que se entienda sin leer las instrucciones.
-  setMsg(game.type === "words" ? "Forma palabras con estas tres consonantes"
-    : game.type === "overtake" ? "Forma una palabra con estas tres consonantes"
-    : "Toca un coche y forma una palabra con su matrícula", "info");
+  setMsg(game.type === "words" ? "Forma todas las palabras que puedas con estas tres consonantes, en este orden"
+    : game.type === "overtake" ? "Forma una palabra con estas tres consonantes, en este orden, para adelantar al coche"
+    : "Toca un coche y forma una palabra con sus tres consonantes, en este orden, para aparcarlo", "info");
+  // En «Adelantar», un ejemplo para que se entienda a la primera.
+  if (game.type === "overtake") $("msg").insertAdjacentHTML("beforeend",
+    `<span class="msg-ex">Ejemplo con <b>P R T</b>: <b>P</b>a<b>RT</b>e, <b>P</b>e<b>R</b>i<b>T</b>o, de<b>P</b>o<b>RT</b>e</span>`);
   updateHud();
   renderInput();
-  // La primera vez que se juega cada modo, una tarjeta explica cómo funciona; el reloj espera.
-  if (!save.seenHelp || !save.seenHelp[game.type]) showHowTo();
-  else showModeIntro();
+  // (La tarjeta «Cómo se juega» está desactivada: Pepe prefiere solo el aviso resumido.)
+  showModeIntro();
 }
 
 // Señal de «prohibido adelantar» (en el modo Palabras no se adelanta: hay una sola matrícula).

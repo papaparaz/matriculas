@@ -258,6 +258,8 @@ body.type-parking.mode-game #lot { display: block; }
 .key.plate { background: var(--accent); color: var(--accent-ink); }
 .key.wide { max-width: 66px; flex: 1.5; font-size: 18px; }
 .key.enter { background: var(--good); color: #062a14; }
+#msg .msg-ex { display: block; margin-top: 4px; font-size: 14px; opacity: .9; }
+#msg .msg-ex b { color: var(--accent); }
 #key-pop { position: fixed; z-index: 50; pointer-events: none; display: none; transform: translate(-50%, -100%);
   min-width: 46px; padding: 6px 8px 10px; border-radius: 10px; background: #5a63a0; color: #fff; text-align: center;
   font-size: 30px; font-weight: 800; box-shadow: 0 4px 12px rgba(0,0,0,.45); }
