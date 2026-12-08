@@ -53,7 +53,7 @@
       <h2>Rutas</h2>
       <div class="bar-right"><span class="star">★</span> <b id="map-stars">0</b></div>
     </header>
-    <div class="legend"><span><i class="mode-ico m-overtake">»</i> Adelantar</span><span><i class="mode-ico m-words">Aa</i> Palabras</span><span><i class="mode-ico m-parking">P</i> Aparcar</span></div>
+    <div class="legend"><span><i class="mode-ico m-overtake">»</i> Adelantar</span><span><i class="mode-ico m-parking">P</i> Aparcar</span><span><i class="mode-ico m-words">Aa</i> Palabras</span></div>
     <div id="worlds" class="scroll"></div>
   </section>
 
@@ -66,7 +66,7 @@
     </header>
     <div class="scroll">
       <div id="free-modes" class="seg">
-        <button data-mode="overtake">Adelantar</button><button data-mode="words">Palabras</button><button data-mode="parking">Aparcar</button>
+        <button data-mode="overtake">Adelantar</button><button data-mode="parking">Aparcar</button><button data-mode="words">Palabras</button>
       </div>
       <p class="lead"><span id="free-mode-desc"></span> Matrículas al azar con la dificultad que elijas (solo las rutas que ya has desbloqueado).</p>
       <div id="free-list"></div>
@@ -105,9 +105,9 @@
       <p>Puedes <b>escribir</b> las palabras con el teclado o <b>dictarlas</b> con el micrófono 🎤: un <b>toque</b> escucha hasta que te callas; si lo <b>mantienes pulsado</b>, escucha todo el rato y puedes decir varias palabras seguidas hasta que lo sueltes. La primera vez el móvil te pedirá permiso para usar el micrófono (en iPhone hace falta tener Siri y dictado activados).</p>
       <h3>Tipos de pantalla</h3>
       <ul>
-        <li><b>Aa Palabras:</b> una sola matrícula; forma todas las palabras que puedas antes de que acabe el tiempo.</li>
         <li><b>» Adelantar:</b> basta con una palabra por coche. Cada acierto adelanta al coche y aparece otro con otra matrícula. ¡Adelanta a todos los que puedas! Si te atascas, «Saltar» pasa al siguiente coche pero cuesta 5 segundos.</li>
         <li><b>P Aparcar:</b> seis coches aparcados en batería. Toca un coche y di una palabra con su matrícula; resuélvelos todos antes de que acabe el tiempo.</li>
+        <li><b>Aa Palabras:</b> una sola matrícula; forma todas las palabras que puedas antes de que acabe el tiempo.</li>
       </ul>
       <p>También valen <b>nombres propios</b>: nombres y apellidos frecuentes (<i>Patricia, Martínez</i>), municipios, provincias y países (<i>Teruel, Japón</i>). Valen <b>la mitad de puntos</b> y se pueden desactivar en Ajustes.</p>
       <h3>Puntuación</h3>
@@ -120,7 +120,7 @@
         <li><b>Misma familia:</b> si ya has dicho una palabra de la misma raíz (<i>morder</i> → <i>mordido, mordida</i>), la nueva vale la mitad. Compensa buscar palabras distintas.</li>
       </ul>
       <h3>Rutas y pantallas</h3>
-      <p>Cada ruta tiene 6 pantallas, siempre en este orden: Adelantar, Palabras, Aparcar, y otra vez las tres. Consigue al menos <span class="star">★</span> para desbloquear la siguiente pantalla, y supera las 6 para abrir la siguiente ruta. Cada ruta es más difícil: matrículas con menos soluciones y menos tiempo. Las matrículas cambian cada vez que juegas.</p>
+      <p>Cada ruta tiene 6 pantallas, siempre en este orden: Adelantar, Aparcar, Palabras, y otra vez las tres. Consigue al menos <span class="star">★</span> para desbloquear la siguiente pantalla, y supera las 6 para abrir la siguiente ruta. Cada ruta es más difícil: matrículas con menos soluciones y menos tiempo. Las matrículas cambian cada vez que juegas.</p>
       <p>Al acabar el tiempo verás <b>todas las palabras</b> que se podían formar. Toca cualquiera para ver su definición en la RAE.</p>
     </div>
   </section>
@@ -182,6 +182,15 @@
       <button class="btn music-btn pause-music"><span>♪</span> Música</button>
       <button class="btn" id="giveup-btn">Terminar y ver soluciones</button>
       <button class="btn" id="quit-btn">Salir al menú</button>
+    </div>
+  </div>
+
+  <!-- CÓMO SE JUEGA (la primera vez de cada modo) -->
+  <div id="howto" class="overlay">
+    <div class="card howto-card">
+      <h2 id="howto-title"></h2>
+      <div id="howto-body"></div>
+      <button class="btn big primary" id="howto-go">¡A jugar!</button>
     </div>
   </div>
 

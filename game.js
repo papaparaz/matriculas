@@ -33,7 +33,7 @@ const MODES = {
   overtake: { name: "Adelantar", ico: "»",  desc: "Una palabra por coche para adelantarlo" },
   parking:  { name: "Aparcar",   ico: "P",  desc: "Una palabra para cada coche aparcado" },
 };
-const STAGE_MODES = ["overtake", "words", "parking", "overtake", "words", "parking"]; // siempre Adelantar, Palabras, Aparcar
+const STAGE_MODES = ["overtake", "parking", "words", "overtake", "parking", "words"]; // siempre Adelantar, Aparcar, Palabras
 const STAGES_PER_WORLD = STAGE_MODES.length;
 const PARKING_CARS = 6;
 const PARKING_EXTRA_TIME = 30; // los aparcamientos tienen más tiempo: son seis matrículas
@@ -1121,6 +1121,7 @@ function startGame(cfg) {
   else showCar(p.digits, p.combo, { night: THEMES[W.theme].night, color: p.color });
 
   $("hud-title").innerHTML = `<span class="mode-badge m-${game.type}">${MODES[game.type].ico} ${MODES[game.type].name}</span> ` +
+    (game.type === "words" ? `<span class="no-overtake" title="Prohibido adelantar">${NO_OVERTAKE_SVG}</span> ` : "") +
     (cfg.origin === "stage" ? `${W.name} · ${cfg.stage + 1}/${STAGES_PER_WORLD}` : `Libre · ${W.level}`);
   $("found-list").innerHTML = "";
   $("skip-btn").style.display = game.type === "overtake" ? "" : "none";
@@ -1131,8 +1132,50 @@ function startGame(cfg) {
     : "Toca un coche y forma una palabra con su matrícula", "info");
   updateHud();
   renderInput();
-  showModeIntro();
+  // La primera vez que se juega cada modo, una tarjeta explica cómo funciona; el reloj espera.
+  if (!save.seenHelp || !save.seenHelp[game.type]) showHowTo();
+  else showModeIntro();
 }
+
+// Señal de «prohibido adelantar» (en el modo Palabras no se adelanta: hay una sola matrícula).
+const NO_OVERTAKE_SVG = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17.5" fill="#fff" stroke="#d81e1e" stroke-width="5"/>
+<g fill="#111"><rect x="21.5" y="15" width="10" height="10" rx="2"/><rect x="22" y="25" width="2.6" height="3.2" rx=".8"/><rect x="28.4" y="25" width="2.6" height="3.2" rx=".8"/></g>
+<g fill="#d81e1e"><rect x="8.5" y="15" width="10" height="10" rx="2"/><rect x="9" y="25" width="2.6" height="3.2" rx=".8"/><rect x="15.4" y="25" width="2.6" height="3.2" rx=".8"/></g>
+<g fill="#cfe3ff"><rect x="10" y="16.5" width="7" height="3.5" rx="1"/></g><g fill="#9ab"><rect x="23" y="16.5" width="7" height="3.5" rx="1"/></g></svg>`;
+
+const HOW_TO = {
+  overtake: ["Vas por la carretera detrás de un coche.",
+    "Forma una palabra que lleve las tres consonantes de su matrícula, <b>en el mismo orden</b>. Puedes poner las vocales y otras letras que quieras entre medias.",
+    "Cada palabra correcta adelanta a ese coche y aparece otro. ¡Adelanta a todos los que puedas antes de que se acabe el tiempo!",
+    "Si te atascas, «Saltar» pasa al siguiente coche, pero cuesta 5 segundos."],
+  parking: ["Hay seis coches aparcados.",
+    "Toca uno y forma una palabra que lleve las tres consonantes de su matrícula, <b>en el mismo orden</b>. Puedes poner las vocales y otras letras que quieras entre medias.",
+    "Cada palabra correcta aparca ese coche. ¡Aparca los seis antes de que se acabe el tiempo!"],
+  words: [`${NO_OVERTAKE_SVG_SMALL()} Aquí no se adelanta: tienes una sola matrícula.`,
+    "Forma <b>todas las palabras que puedas</b> con sus tres consonantes, en el mismo orden. Puedes poner las vocales y otras letras que quieras entre medias.",
+    "Las palabras cortas suman más puntos, y la más corta posible vale todavía más."],
+};
+function NO_OVERTAKE_SVG_SMALL() { return `<span class="no-overtake">${NO_OVERTAKE_SVG}</span>`; }
+
+function showHowTo() {
+  const t = game.type;
+  game.paused = true;
+  $("howto-title").innerHTML = `<span class="mode-badge m-${t}">${MODES[t].ico} ${MODES[t].name}</span> Cómo se juega`;
+  const example = `<div class="howto-ex">Ejemplo con <b>P R T</b>: <span><b>P</b>a<b>RT</b>e</span>, <span><b>P</b>e<b>R</b>i<b>T</b>o</span>, <span>de<b>P</b>o<b>RT</b>e</span></div>`;
+  const how = voice.supported ? "Escribe la palabra con el teclado y pulsa ✓, o mantén pulsado el micrófono 🎤 y dila en voz alta."
+    : "Escribe la palabra con el teclado y pulsa ✓.";
+  $("howto-body").innerHTML = HOW_TO[t].map((s) => `<p>${s}</p>`).join("") + example + `<p>${how}</p>`;
+  $("howto").classList.add("active");
+}
+$("howto-go").addEventListener("click", () => {
+  $("howto").classList.remove("active");
+  if (!game) return;
+  save.seenHelp = save.seenHelp || {};
+  save.seenHelp[game.type] = true;
+  persist();
+  game.paused = false;
+  showModeIntro();
+});
 
 // En «Adelantar» el coche aparece a lo lejos y lo alcanzamos acelerando; mientras se acerca, el reloj espera.
 function showModeIntro() {
