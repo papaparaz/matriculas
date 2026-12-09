@@ -1616,7 +1616,8 @@ function submitWord() {
   let notesTurbo = false;
   // Palabras de la misma familia que otra ya dicha (morder -> mordido) puntúan menos.
   const st = stem(w);
-  const rel = game.found.find((f) => sameRoot(f.stem, st));
+  // En «Adelantar» cada coche es una matrícula distinta: no se rebaja por repetir raíz.
+  const rel = game.type === "overtake" ? null : game.found.find((f) => sameRoot(f.stem, st));
   let pts = wordPoints(w, c, p.common, p.minLen, proper);
   if (rel) pts = Math.round(pts * ROOT_MULT);
   if (game.type === "overtake") {
