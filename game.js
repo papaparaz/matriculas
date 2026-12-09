@@ -255,7 +255,7 @@ function pickCombos(w, stage, count, exclude = []) {
    ========================================================================= */
 
 const SAVE_KEY = "matriculas.v1";
-let save = { stages: {}, free: {}, recent: [], settings: { sound: true, music: true, vib: true, proper: true, freeMode: "words" } };
+let save = { stages: {}, free: {}, recent: [], settings: { sound: true, music: true, mix: true, vib: true, proper: true, freeMode: "words" } };
 try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) {
@@ -279,8 +279,28 @@ function highestUnlockedWorld() { let w = 0; while (w + 1 < WORLDS.length && wor
 
 let audioCtx = null;
 // En el iPhone, el audio de la web va como «ambient» y el interruptor de silencio lo apaga (los sonidos nativos no).
-// Con la API audioSession (iOS 16.4+) el juego pide sonar como reproductor, igual que una app de música.
-try { if (navigator.audioSession) { navigator.audioSession.type = "playback"; console.log("audio: audioSession = playback"); } else console.log("audio: sin navigator.audioSession"); } catch (e) { console.log("audio: audioSession error " + e); }
+// Con la API audioSession (iOS 16.4+) el juego puede pedir sonar como reproductor («playback»), igual que una
+// app de música: así suena aunque el iPhone esté en silencio, pero corta Spotify y las demás apps.
+// Por eso, si suena música de otra app, el juego pasa a «ambient»: se mezcla con ella (y su propia música se calla).
+// - En la app de iPhone lo decide solo: la app avisa con window.onOtherAudio(true/false) si suena otra app.
+// - En la web no se puede saber: lo decide el ajuste «Música de otras apps».
+const IOS_APP = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.voice);
+let otherAudio = !!window.__otherAudio;
+function mixWithOthers() { return IOS_APP ? otherAudio : !!save.settings.mix; }
+function applyAudioSession() {
+  try {
+    if (!navigator.audioSession) return;
+    const type = mixWithOthers() ? "ambient" : "playback";
+    if (navigator.audioSession.type !== type) { navigator.audioSession.type = type; console.log("audio: audioSession = " + type); }
+  } catch (e) { console.log("audio: audioSession error " + e); }
+}
+applyAudioSession();
+window.onOtherAudio = (on) => {
+  otherAudio = !!on;
+  console.log("audio: otra app " + (otherAudio ? "suena" : "callada"));
+  applyAudioSession();
+  musicUpdate();
+};
 function tone(freqs, dur = 0.12, type = "sine", vol = 0.18) {
   if (!save.settings.sound) return;
   try {
@@ -1040,6 +1060,11 @@ optSound.checked = save.settings.sound;
 optVib.checked = save.settings.vib;
 optSound.addEventListener("change", () => { save.settings.sound = optSound.checked; persist(); sfx.ok(); });
 optVib.addEventListener("change", () => { save.settings.vib = optVib.checked; persist(); vibrate(40); });
+// «Música de otras apps»: solo en la web del iPhone (en la app se decide solo; los demás navegadores ya mezclan).
+const optMix = $("opt-mix");
+optMix.checked = save.settings.mix;
+optMix.addEventListener("change", () => { save.settings.mix = optMix.checked; persist(); applyAudioSession(); sfx.key(); });
+if (!navigator.audioSession || IOS_APP || window.AndroidVoice) optMix.closest(".toggle").style.display = "none";
 // El iPhone no deja vibrar desde una página web: se oculta el ajuste.
 if (!navigator.vibrate) optVib.closest(".toggle").style.display = "none";
 $("reset-progress").addEventListener("click", () => {
@@ -2312,7 +2337,8 @@ function musicUpdate() {
   let want = null;
   if (save.settings.music && !document.hidden) {
     // Durante la partida no suena música (lo pidió Pepe): solo su tema en los menús.
-    if (current !== "game") want = "menu";
+    // Si suena la música de otra app (Spotify…), la del juego se calla para no pisarla.
+    if (current !== "game" && !otherAudio) want = "menu";
   }
   if (want && !musicCtx()) want = null;
   // En los menús suena el tema de Pepe tal cual (musica-inicio.mp3); en la partida, la música del juego.
