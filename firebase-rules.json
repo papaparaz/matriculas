@@ -1,0 +1,26 @@
+{
+  "rules": {
+    "records": {
+      "$key": {
+        ".read": "$key.matches(/^(words|overtake|parking)-[0-6]$/)",
+        ".indexOn": ["score"],
+        "$pid": {
+          ".write": "$key.matches(/^(words|overtake|parking)-[0-6]$/) && $pid.matches(/^[a-z0-9]{6,20}$/)",
+          ".validate": "newData.hasChildren(['name', 'score', 't']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 14 && newData.child('score').isNumber() && newData.child('score').val() > 0 && newData.child('score').val() < 100000 && newData.child('t').val() <= now && (!data.exists() || newData.child('score').val() >= data.child('score').val())",
+          "$other": { ".validate": "$other === 'name' || $other === 'score' || $other === 't'" }
+        }
+      }
+    },
+    "rooms": {
+      "$code": {
+        ".read": "$code.matches(/^[A-Z]{4}$/)",
+        ".write": "$code.matches(/^[A-Z]{4}$/)",
+        "players": {
+          "$pid": {
+            ".validate": "$pid.matches(/^[a-z0-9]{6,20}$/) && newData.child('name').isString() && newData.child('name').val().length <= 14"
+          }
+        }
+      }
+    }
+  }
+}

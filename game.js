@@ -238,8 +238,16 @@ function poolSlice(w, stage) {
   const n = STAGES_PER_WORLD, a = Math.floor(stage * p.length / n), b = Math.floor((stage + 1) * p.length / n);
   return p.slice(a, Math.max(b, a + 1));
 }
-function pickCombos(w, stage, count, exclude = []) {
+// rng: en las partidas online todos usan la misma semilla, así que salen las mismas matrículas en el mismo orden.
+function pickCombos(w, stage, count, exclude = [], rng) {
   const pool = poolSlice(w, stage);
+  if (rng) {
+    let cand = pool.filter((i) => !exclude.includes(i));
+    if (cand.length < count) cand = pool.slice();
+    const out = [];
+    while (out.length < count && cand.length) out.push(cand.splice(Math.floor(rng() * cand.length), 1)[0]);
+    return out.map(comboFromIndex);
+  }
   const recent = new Set([...(save.recent || []), ...exclude]);
   let cand = pool.filter((i) => !recent.has(i));
   if (cand.length < count) cand = pool.filter((i) => !exclude.includes(i));
@@ -871,7 +879,7 @@ const $ = (id) => document.getElementById(id);
 const stageEl = $("stage");
 const scene = new Scene($("scene"));
 let current = "home";
-const SCREENS = ["home", "map", "free", "dict", "help", "settings", "game"];
+const SCREENS = ["home", "map", "free", "dict", "help", "settings", "game", "online", "records"];
 
 // Tamaño del coche y perspectiva de la carretera: el carril se calcula para que el coche quepa entero
 // dentro de él (antes el coche era más ancho que la carretera y se salía por un lado).
@@ -907,6 +915,8 @@ function show(name) {
   if (name === "map") renderMap();
   if (name === "free") renderFree();
   if (name === "dict") renderDict();
+  if (name === "online" && window.renderOnline) renderOnline();
+  if (name === "records" && window.renderRecords) renderRecords();
   layoutCar();
   if (typeof musicUpdate === "function") musicUpdate();
 }
@@ -1090,13 +1100,15 @@ function startGame(cfg) {
   const W = WORLDS[cfg.world];
   const replay = cfg.replay || [];
   const nFirst = cfg.type === "parking" ? PARKING_CARS : 1;
+  const rng = cfg.seed ? mulberry32(cfg.seed) : null;
   let first = replay.slice(0, nFirst);
   if (first.length < nFirst) {
-    const more = pickCombos(cfg.world, cfg.stage, nFirst - first.length, first.map((p) => comboIndex(p.combo)));
-    first = first.concat(more.map((combo) => ({ combo })));
+    const more = pickCombos(cfg.world, cfg.stage, nFirst - first.length, first.map((p) => comboIndex(p.combo)), rng);
+    first = first.concat(more.map((combo) => ({ combo, digits: rng ? randomDigits(rng) : undefined })));
   }
   const time = W.time + (cfg.type === "parking" ? PARKING_EXTRA_TIME : 0);
   game = Object.assign(cfg, {
+    rng,
     plates: first.map((p) => newPlate(p.combo, p.digits)),
     queue: replay.slice(nFirst),   // al repetir «Adelantar», los coches siguientes son los mismos
     cur: 0,
@@ -1122,7 +1134,9 @@ function startGame(cfg) {
 
   $("hud-title").innerHTML = `<span class="mode-badge m-${game.type}">${MODES[game.type].ico} ${MODES[game.type].name}</span> ` +
     (game.type === "words" ? `<span class="no-overtake" title="Prohibido adelantar">${NO_OVERTAKE_SVG}</span> ` : "") +
-    (cfg.origin === "stage" ? `${W.name} · ${cfg.stage + 1}/${STAGES_PER_WORLD}` : `Libre · ${W.level}`);
+    (cfg.origin === "stage" ? `${W.name} · ${cfg.stage + 1}/${STAGES_PER_WORLD}` : `${cfg.origin === "online" ? "Online" : "Libre"} · ${W.level}`);
+  $("rivals").innerHTML = "";
+  if (cfg.origin === "online" && window.onlineGameStarted) onlineGameStarted();
   $("found-list").innerHTML = "";
   $("skip-btn").style.display = game.type === "overtake" ? "" : "none";
   updatePlateInfo();
@@ -1230,8 +1244,14 @@ function updateHud() {
 }
 
 function tickGame(dt) {
-  if (!game || !game.running || game.paused || game.intro) return;
-  game.timeLeft -= dt;
+  if (!game || !game.running) return;
+  if (game.origin === "online") {
+    // Online el reloj es el mismo para todos (hora del servidor) y no se para con la pausa.
+    game.timeLeft = Math.min(game.timeTotal, (game.endsAt - onlineNow()) / 1000);
+  } else {
+    if (game.paused || game.intro) return;
+    game.timeLeft -= dt;
+  }
   const t = Math.ceil(game.timeLeft);
   if (t <= 5 && t > 0 && t !== game.lastTick) { game.lastTick = t; sfx.tick(); }
   if (game.timeLeft <= 0) { game.timeLeft = 0; updateHud(); endGame(); return; }
@@ -1398,7 +1418,8 @@ function nextCar(skipped) {
   setTimeout(() => {
     if (!game || !game.running) return;
     const seen = game.plates.map((p) => comboIndex(p.combo));
-    const next = game.queue.shift() || { combo: pickCombos(game.world, game.stage, 1, seen)[0] };
+    const next = game.queue.shift() || { combo: pickCombos(game.world, game.stage, 1, seen, game.rng)[0] };
+    if (game.rng) next.digits = randomDigits(game.rng);
     game.plates.push(newPlate(next.combo, next.digits));
     game.cur = game.plates.length - 1;
     scene.camTarget = CAMX;
@@ -1576,6 +1597,7 @@ function submitWord() {
   game.foundSet.add(w);
   game.score += pts;
   game.input = "";
+  if (game.origin === "online" && window.onlineReport) onlineReport();
   if (game.type !== "words") p.word = { idx, pts };
 
   const disp = DISPS[idx].split("/")[0];
@@ -1894,7 +1916,7 @@ function togglePause(force) {
   $("pause").classList.toggle("active", game.paused);
   musicUpdate();
 }
-function backToMenu() { show(game && game.origin === "stage" ? "map" : "free"); }
+function backToMenu() { show(game && game.origin === "stage" ? "map" : game && game.origin === "online" ? "online" : "free"); }
 $("pause-btn").addEventListener("click", () => togglePause(true));
 $("resume-btn").addEventListener("click", () => togglePause(false));
 $("giveup-btn").addEventListener("click", () => { togglePause(false); endGame(); });
@@ -1902,6 +1924,7 @@ $("quit-btn").addEventListener("click", () => {
   game.running = false;
   cancelVoice();
   $("pause").classList.remove("active");
+  if (game.origin === "online" && window.onlineReport) onlineReport(true);
   backToMenu();
 });
 window.onAppPause = () => { if (current === "game") togglePause(true); };
@@ -1942,7 +1965,9 @@ function endGame(allFound) {
     const prev = save.free[k] || 0;
     record = game.score > prev && prev > 0;
     if (game.score > prev) { save.free[k] = game.score; persist(); }
+    if (window.submitRecord) submitRecord(game.type, game.world, game.score);
   }
+  if (game.origin === "online" && window.onlineReport) onlineReport(true);
 
   setTimeout(() => showResults({ stars, record, unlockMsg, allFound }), 700);
 }
@@ -1989,14 +2014,18 @@ function showResults({ stars, record, unlockMsg, allFound }) {
   }
   $("res-sub").textContent = sub;
   $("res-unlock").textContent = unlockMsg;
+  $("res-online").innerHTML = "";
+  if (window.renderResultsOnline) renderResultsOnline();
 
   $("res-sol-title").innerHTML = (g.type === "words" ? "Todas las soluciones" : "Soluciones de cada matrícula") +
     ` <small>toca una para ver su definición</small>`;
   if (g.type === "words") renderSolutions(SOL_PAGE);
   else renderPlateSolutions();
 
+  $("res-retry").textContent = g.origin === "online" ? "A la sala" : "Otra vez";
   const next = $("res-next");
   if (g.origin === "free") { next.textContent = "Otra"; next.style.display = ""; }
+  else if (g.origin === "online") next.style.display = "none";
   else {
     const nx = nextStage(g.world, g.stage);
     next.textContent = "Siguiente";
@@ -2128,6 +2157,7 @@ $("res-map").addEventListener("click", () => {
 });
 // «Otra vez» repite la pantalla con letras nuevas (con las mismas sería repetir las palabras de memoria).
 $("res-retry").addEventListener("click", () => {
+  if (game.origin === "online") { $("results").classList.remove("active"); return show("online"); }
   if (game.origin === "stage") startStage(game.world, game.stage); else startFree(game.world, []);
 });
 $("res-next").addEventListener("click", () => {

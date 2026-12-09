@@ -357,3 +357,51 @@ body.type-parking.mode-game #lot { display: block; }
   12% { opacity: 1; }
   to { transform: translate(-50%, 0) scale(1); }
 }
+
+/* ---------- Online y récords ---------- */
+.online-only { display: none; }
+html.has-online .online-only { display: flex; }
+.online-btn { background: linear-gradient(135deg, #2f6fe0, #7a3fe0) !important; }
+.online-status { font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
+.online-status.bad { color: var(--bad); }
+.name-field { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: var(--radius); padding: 10px 12px; margin: 6px 0 12px; }
+.name-field span { font-weight: 700; white-space: nowrap; }
+.name-field input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: 600 17px system-ui, sans-serif; outline: none; text-align: right; }
+#online h3 { margin: 18px 0 4px; }
+.select { width: 100%; font: 600 16px system-ui, sans-serif; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
+.join-row { display: flex; gap: 10px; }
+.join-row input { flex: 1; min-width: 0; text-align: center; font: 700 26px "Roboto Mono", ui-monospace, Menlo, monospace; letter-spacing: 6px; text-transform: uppercase;
+  background: #f4f4f0; color: #111; border: 3px solid #222; border-radius: 10px; outline: none; }
+.join-row input::placeholder { color: #c4c4be; letter-spacing: 2px; font-size: 18px; }
+.lobby { display: none; flex-direction: column; gap: 10px; }
+#online.in-room .lobby { display: flex; }
+#online.in-room #online-menu { display: none; }
+.center { text-align: center; }
+.room-code { align-self: center; font: 800 54px "Roboto Mono", ui-monospace, Menlo, monospace; letter-spacing: 10px; background: #f4f4f0; color: #111; border: 4px solid #222; border-radius: 12px; padding: 4px 8px 4px 18px; }
+.share-btn { align-self: center; }
+.players { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.players li { background: var(--card); border-radius: 12px; padding: 10px 14px; display: flex; justify-content: space-between; font-weight: 700; }
+.players li small { color: var(--muted); font-weight: 600; }
+.players li.me { outline: 2px solid var(--accent); }
+.rec-list { padding: 0; margin: 4px 0 12px; list-style: none; counter-reset: rec; }
+.rec-list li { counter-increment: rec; display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 12px; padding: 10px 14px; margin-bottom: 6px; font-weight: 700; }
+.rec-list li::before { content: counter(rec); width: 26px; height: 26px; border-radius: 50%; background: var(--line); display: flex; align-items: center; justify-content: center; font-size: 14px; flex: none; }
+.rec-list li:nth-child(1)::before { background: #e8b923; color: #2b2000; }
+.rec-list li:nth-child(2)::before { background: #c0c4cf; color: #222; }
+.rec-list li:nth-child(3)::before { background: #c98a4b; color: #2a1600; }
+.rec-list li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-list li b { color: var(--accent); }
+.rec-list li.me { outline: 2px solid var(--accent); }
+.rec-list .empty { justify-content: center; color: var(--muted); font-weight: 600; }
+.rec-list .empty::before { display: none; }
+#rivals { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding: 0 10px; position: relative; z-index: 2; }
+#rivals span { background: rgba(0,0,0,.5); border-radius: 12px; padding: 2px 10px; font-size: 13px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+#rivals span b { color: var(--accent); }
+#rivals span.done { opacity: .6; }
+.res-online { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.res-online .rank { display: flex; justify-content: space-between; background: var(--card); border-radius: 10px; padding: 6px 12px; font-weight: 700; }
+.res-online .rank.me { outline: 2px solid var(--accent); }
+.res-online .rank small { color: var(--muted); font-weight: 600; }
+.res-online .verdict { text-align: center; font-weight: 800; font-size: 18px; color: var(--accent); }
+.res-online .rec-note { text-align: center; color: var(--accent); font-weight: 700; }
+.count-num { font-size: 120px; font-weight: 900; color: var(--accent); text-shadow: 0 4px 20px #000; animation: pop .4s; }

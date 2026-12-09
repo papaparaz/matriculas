@@ -39,6 +39,10 @@
         <button class="btn big" data-go="free">Partida libre</button>
         <button class="btn big" data-go="dict">Buscar palabras</button>
       </div>
+      <div class="row online-only">
+        <button class="btn big online-btn" data-go="online">Jugar online</button>
+        <button class="btn big" data-go="records">Récords</button>
+      </div>
       <div class="row">
         <button class="btn" data-go="help">Cómo se juega</button>
         <button class="btn" data-go="settings">Ajustes</button>
@@ -85,6 +89,60 @@
       <div class="dict-plate"><i>E</i><input id="dict-input" type="text" maxlength="3" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="BCD" aria-label="Tres consonantes"></div>
       <p id="dict-sub" class="dict-sub"></p>
       <div id="dict-results"></div>
+    </div>
+  </section>
+
+  <!-- ONLINE: salas con código para jugar a la vez contra otras personas -->
+  <section id="online" class="screen panel">
+    <header class="bar">
+      <button class="icon-btn" id="online-back">‹</button>
+      <h2>Jugar online</h2>
+      <div class="bar-right"></div>
+    </header>
+    <div class="scroll">
+      <div id="online-status" class="online-status"></div>
+      <label class="name-field"><span>Tu nombre</span><input id="player-name" type="text" maxlength="14" autocomplete="nickname" placeholder="Escribe tu nombre"></label>
+      <div id="online-menu">
+        <h3>Crear una sala</h3>
+        <p class="lead">Elige el juego y la dificultad. Te saldrá un código para pasárselo a quien quieras retar: jugaréis a la vez con las mismas matrículas.</p>
+        <div id="room-modes" class="seg">
+          <button data-mode="overtake">Adelantar</button><button data-mode="parking">Aparcar</button><button data-mode="words">Palabras</button>
+        </div>
+        <select id="room-world" class="select"></select>
+        <button class="btn big primary" id="room-create">Crear sala</button>
+        <h3>Unirme a una sala</h3>
+        <div class="join-row">
+          <input id="join-code" type="text" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO" aria-label="Código de la sala">
+          <button class="btn big" id="room-join">Entrar</button>
+        </div>
+      </div>
+      <div id="lobby" class="lobby">
+        <p class="lead center">Código de la sala</p>
+        <div class="room-code" id="room-code"></div>
+        <button class="btn share-btn" id="room-share">Compartir código</button>
+        <p class="center" id="room-info"></p>
+        <ul class="players" id="room-players"></ul>
+        <p class="lead center" id="room-wait"></p>
+        <button class="btn big primary" id="room-start">¡Empezar!</button>
+        <button class="btn" id="room-leave">Salir de la sala</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TABLA DE RÉCORDS (partida libre, de todo el mundo) -->
+  <section id="records" class="screen panel">
+    <header class="bar">
+      <button class="icon-btn" data-back>‹</button>
+      <h2>Récords</h2>
+      <div class="bar-right"></div>
+    </header>
+    <div class="scroll">
+      <div id="rec-modes" class="seg">
+        <button data-mode="overtake">Adelantar</button><button data-mode="parking">Aparcar</button><button data-mode="words">Palabras</button>
+      </div>
+      <select id="rec-world" class="select"></select>
+      <ol class="rec-list" id="rec-list"></ol>
+      <p class="small center">Los 10 mejores de cada juego en la Partida libre. Para salir en la tabla, ponte un nombre en «Jugar online».</p>
     </div>
   </section>
 
@@ -152,6 +210,7 @@
       </div>
       <div class="hud-score"><b id="hud-score">0</b><small id="hud-time">90</small></div>
     </header>
+    <div id="rivals"></div>
     <div class="spacer"></div>
     <div class="info-row">
       <span class="chip" id="chip-letters"></span>
@@ -203,6 +262,7 @@
         <div class="res-score"><b id="res-score">0</b> puntos</div>
         <div class="res-sub" id="res-sub"></div>
         <div class="res-unlock" id="res-unlock"></div>
+        <div class="res-online" id="res-online"></div>
       </div>
       <div class="res-sol-title" id="res-sol-title"></div>
       <div id="solutions" class="scroll"></div>
@@ -213,6 +273,8 @@
       </div>
     </div>
   </div>
+
+  <div id="countdown" class="overlay"><div class="count-num" id="count-num"></div></div>
 
   <div id="confirm" class="overlay">
     <div class="card">
@@ -228,5 +290,8 @@
 </div>
 <script src="words.js"></script>
 <script src="game.js"></script>
+<script src="firebase-config.js"></script>
+<script src="firebase-lite.js"></script>
+<script src="online.js"></script>
 </body>
 </html>
