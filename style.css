@@ -357,3 +357,21 @@ body.type-parking.mode-game #lot { display: block; }
   12% { opacity: 1; }
   to { transform: translate(-50%, 0) scale(1); }
 }
+
+/* Propuesta 2026-12-09: HUD más claro, racha turbo y matrícula del día */
+#chip-rarity { display: none; }
+#chip-letters { padding: 3px 6px; display: inline-flex; gap: 4px; background: transparent; }
+#chip-letters .tile { font-style: normal; display: inline-block; min-width: 26px; padding: 2px 0; border-radius: 7px; text-align: center;
+  background: var(--accent); color: #2a1d00; font-weight: 900; font-size: 17px; box-shadow: 0 3px 0 #8a6400; }
+#chip-found .hs { color: #4a5070; font-size: 15px; }
+#chip-found .hs.on { color: var(--accent); text-shadow: 0 0 6px rgba(255,200,40,.6); }
+#chip-found small { color: var(--muted); }
+.turbo { background: linear-gradient(90deg, #ff5a1f, #ffb400); color: #fff; border-radius: 8px; padding: 1px 6px; font-weight: 900; font-style: italic; animation: pop .3s; }
+#stage.turbo-fx::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: repeating-linear-gradient(100deg, transparent 0 38px, rgba(255,255,255,.22) 38px 40px);
+  animation: turbofx .6s ease-out forwards; }
+@keyframes turbofx { from { opacity: 1; transform: scale(1.2); } to { opacity: 0; transform: scale(1); } }
+.btn.daily { background: linear-gradient(135deg, #2bb673, #1b8f5a) !important; color: #fff; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.btn.daily small { font-size: 12.5px; font-weight: 600; opacity: .9; }
+#home .home-stars { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,.35); border-radius: 20px; padding: 6px 12px; font-size: 16px; z-index: 3; }
+#home .btn.daily { padding-top: 8px; padding-bottom: 8px; }
