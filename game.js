@@ -1111,8 +1111,17 @@ function startFree(w, replay) {
   startGame({ origin: "free", world: w, type: replay ? game.type : save.settings.freeMode, replay });
 }
 
+/* ---------- Estadísticas anónimas (GoatCounter: sin cookies ni datos personales) ---------- */
+function track(path, title) {
+  try {
+    if (window.goatcounter && typeof window.goatcounter.count === "function")
+      window.goatcounter.count({ path, title: title || path, event: true });
+  } catch (e) { }
+}
+
 function startGame(cfg) {
   const W = WORLDS[cfg.world];
+  track(`partida/${cfg.type}`, `Partida empezada: ${MODES[cfg.type].name}`);
   const replay = cfg.replay || [];
   const nFirst = cfg.type === "parking" ? PARKING_CARS : 1;
   let first = replay.slice(0, nFirst);
@@ -1968,6 +1977,9 @@ function endGame(allFound) {
     record = game.score > prev && prev > 0;
     if (game.score > prev) { save.free[k] = game.score; persist(); }
   }
+
+  track(`fin/${game.type}/ruta-${game.world + 1}`, `Partida terminada: ${MODES[game.type].name}, ruta ${game.world + 1}`);
+  if (unlockMsg.includes("Nueva ruta")) track(`ruta-desbloqueada/${game.world + 2}`, `Ruta ${game.world + 2} desbloqueada`);
 
   setTimeout(() => showResults({ stars, record, unlockMsg, allFound }), 700);
 }
