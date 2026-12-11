@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Sopa de letras</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Lilita+One&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cálido y juguetón, cocina de casa. IDEA: un plato de sopa sobre mantel de cuadros.
+   PICTURE: el plato con letras de pasta que flotan. COLOUR: mantel rojo, caldo según el plato, crema de la pasta.
+   TYPE: Lilita One títulos, Baloo 2 letras de pasta, Nunito texto. LAYOUT: huecos arriba, palabra, plato, botones. */
+:root{--cloth:#c8342b;--cloth2:#e9e2d4;--ink:#2b1a10;--paper:#fff8ea;--pasta:#fff1cf;--pastaEdge:#c08a3e;--broth:#f2b544;--broth2:#d8892a;--accent:#2a9d8f;--gold:#ffc83d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:Nunito,system-ui,sans-serif;color:var(--ink);
+ background:var(--cloth2);background-image:linear-gradient(90deg,rgba(200,52,43,.55) 50%,transparent 50%),linear-gradient(rgba(200,52,43,.55) 50%,transparent 50%);background-size:44px 44px}
+button{font:inherit;color:inherit;cursor:pointer}
+#app{position:relative;height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.screen{display:none;flex:1;flex-direction:column;min-height:0}.screen.on{display:flex}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sopa"><meta name="theme-color" content="#C8342B"></head>
+<body>
+<div id="app">
+
+<!-- PORTADA -->
+<style>
+#home{align-items:center;justify-content:center;gap:16px;text-align:center}
+.card{background:var(--paper);border-radius:28px;padding:26px 22px 24px;box-shadow:0 10px 0 rgba(0,0,0,.18),0 24px 40px rgba(0,0,0,.25);width:100%}
+.logo{font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-size:52px;line-height:.95;margin:0;color:var(--cloth);letter-spacing:.01em;text-shadow:0 4px 0 #f3c3a0}
+.logo small{display:block;font-size:24px;color:var(--ink);text-shadow:none;margin-top:6px}
+.big{display:block;width:100%;border:0;border-radius:18px;padding:16px;font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-size:24px;background:var(--accent);color:#fff;box-shadow:0 6px 0 #1d6f65}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #1d6f65}
+.ghost{border:0;background:#efe4cc;border-radius:14px;padding:12px 16px;font-weight:800;font-size:16px;box-shadow:0 4px 0 #d4c39f}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.sub{color:#7a5a40;font-weight:700;margin:2px 0 0}
+</style>
+<section id="home" class="screen on">
+  <div class="card">
+    <h1 class="logo">Sopa de letras<small>pesca palabras con la cuchara</small></h1>
+    <svg id="home-bowl" viewBox="0 0 300 190" width="100%" style="max-width:300px;margin:12px auto 4px;display:block" aria-hidden="true"></svg>
+    <button class="big" id="play">Jugar</button>
+    <p class="sub" id="home-sub"></p>
+    <div class="row" style="margin-top:12px"><button class="ghost" id="menu-btn">Platos</button><button class="ghost" id="help-btn">Cómo se juega</button></div>
+    <div class="row" style="margin-top:10px"><button class="ghost" id="sound-btn">Sonido: sí</button></div>
+  </div>
+</section>
+
+<!-- MENÚ DE PLATOS -->
+<style>
+#menu .card{display:flex;flex-direction:column;max-height:100%;padding:18px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.top h2{font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-size:26px;margin:0;flex:1}
+.back{width:44px;height:44px;border:0;border-radius:14px;background:#efe4cc;font-size:24px;font-weight:800;box-shadow:0 4px 0 #d4c39f}
+#dishes{overflow:auto;display:flex;flex-direction:column;gap:14px;padding:4px 2px 8px}
+.dish h3{margin:0 0 8px;font-size:17px;display:flex;align-items:center;gap:8px}
+.dish h3 i{width:18px;height:18px;border-radius:50%;display:inline-block;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}
+.lv{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.lv button{height:48px;border:0;border-radius:12px;background:#efe4cc;font-family:"Baloo 2","Arial Rounded MT Bold",sans-serif;font-weight:800;font-size:20px;box-shadow:0 4px 0 #d4c39f}
+.lv button.done{background:var(--accent);color:#fff;box-shadow:0 4px 0 #1d6f65}
+.lv button.cur{background:var(--gold);box-shadow:0 4px 0 #c99a1d}
+.lv button:disabled{opacity:.45;cursor:default}
+</style>
+<section id="menu" class="screen" style="padding:8px 0">
+  <div class="card">
+    <div class="top"><button class="back" data-home aria-label="Volver">‹</button><h2>Platos</h2></div>
+    <div id="dishes"></div>
+  </div>
+</section>
+
+<!-- PARTIDA -->
+<style>
+#game{gap:8px}
+.hud{display:flex;align-items:center;gap:8px}
+.hud .title{flex:1;background:var(--paper);border-radius:14px;padding:6px 12px;box-shadow:0 4px 0 rgba(0,0,0,.15);line-height:1.1}
+.hud .title b{font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-weight:400;font-size:19px;display:block}
+.hud .title span{font-size:13px;font-weight:700;color:#7a5a40}
+.coins{display:flex;align-items:center;gap:6px;background:var(--paper);border-radius:14px;padding:8px 12px;font-weight:800;font-size:17px;box-shadow:0 4px 0 rgba(0,0,0,.15)}
+.coin{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffc83d 45%,#d99a12);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2);display:inline-block}
+#board{background:var(--paper);border-radius:20px;padding:10px;box-shadow:0 6px 0 rgba(0,0,0,.15);display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-content:center;min-height:90px;flex:0 1 auto;overflow:auto}
+.w{display:flex;gap:3px}
+.w i{width:var(--s,26px);height:var(--s,26px);border-radius:6px;background:#efe4cc;box-shadow:inset 0 -3px 0 #ddcca8;font-style:normal;display:flex;align-items:center;justify-content:center;font-family:"Baloo 2","Arial Rounded MT Bold",sans-serif;font-weight:800;font-size:calc(var(--s,26px)*.62);text-transform:uppercase;transition:background .25s,transform .25s}
+.w.found i{background:var(--accent);color:#fff;box-shadow:inset 0 -3px 0 #1d6f65}
+.w i.hint{background:#ffe7a0;color:#7a5a40}
+.w.flash i{animation:pop .45s backwards}
+.w.again i{animation:wob .4s}
+@keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes wob{25%{transform:rotate(-10deg)}75%{transform:rotate(10deg)}}
+#word{height:52px;display:flex;align-items:center;justify-content:center;gap:4px}
+#word span{min-width:34px;height:44px;padding:0 6px;border-radius:10px;background:var(--pasta);border:2px solid var(--pastaEdge);font-family:"Baloo 2","Arial Rounded MT Bold",sans-serif;font-weight:800;font-size:28px;display:flex;align-items:center;justify-content:center;text-transform:uppercase;color:#6b3f12;animation:pop .2s}
+#word.ok span{background:var(--accent);color:#fff;border-color:#1d6f65}
+#word.bad{animation:shake .35s}
+#word.bonus span{background:var(--gold);border-color:#c99a1d}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#msg{height:22px;text-align:center;font-weight:800;font-size:15px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+#bowlwrap{position:relative;flex:1 1 auto;min-height:250px;display:flex;align-items:center;justify-content:center}
+#bowl{position:relative;width:300px;aspect-ratio:1/1}
+#bowlwrap{min-height:0}
+#bowl svg.plate{position:absolute;inset:0;width:100%;height:100%}
+#trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pasta{position:absolute;width:19%;aspect-ratio:1/1;margin:-9.5%;border:0;background:none;padding:0;transition:left .7s cubic-bezier(.5,1.4,.5,1),top .7s cubic-bezier(.5,1.4,.5,1);touch-action:none}
+.pasta b{display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-family:"Baloo 2","Arial Rounded MT Bold",sans-serif;font-weight:800;font-size:min(9vw,4.6vh,38px);color:var(--pasta);-webkit-text-stroke:2px var(--pastaEdge);paint-order:stroke fill;text-shadow:0 3px 0 rgba(120,60,10,.35);text-transform:uppercase;animation:bob 3.2s ease-in-out infinite;transform:rotate(var(--r))}
+.pasta.sel b{color:#fff;-webkit-text-stroke:2px #1d6f65;text-shadow:0 0 14px rgba(255,255,255,.9)}
+.pasta.sel::before{content:"";position:absolute;inset:6%;border-radius:50%;background:rgba(255,255,255,.35);box-shadow:0 0 0 3px #fff}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(var(--r))}50%{transform:translateY(-5px) rotate(calc(var(--r) + 6deg))}}
+.tools{display:flex;gap:8px}
+.tool{flex:1;border:0;border-radius:16px;background:var(--paper);height:54px;font-weight:800;font-size:15px;box-shadow:0 5px 0 rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;gap:6px}
+.tool:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.tool.eat{background:var(--accent);color:#fff;font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-size:19px;font-weight:400;flex:1.4}
+.tool small{font-size:12px;opacity:.8}
+.extra{position:absolute;right:4px;top:4px;background:var(--paper);border-radius:12px;padding:5px 10px;font-weight:800;font-size:13px;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+.float{position:absolute;font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-size:26px;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35);pointer-events:none;animation:up 1.1s ease-out forwards}
+@keyframes up{from{transform:translateY(0);opacity:1}to{transform:translateY(-70px);opacity:0}}
+#hand{position:absolute;width:56px;height:56px;pointer-events:none;display:none;z-index:5;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35))}
+/* Fin de nivel */
+.over{position:fixed;inset:0;background:rgba(43,26,16,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
+.over.on{display:flex}
+.over .card{max-width:380px;text-align:center;animation:pop .4s}
+.over h2{font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-size:36px;margin:0;color:var(--cloth)}
+.over p{font-weight:700;color:#7a5a40;margin:8px 0 16px}
+</style>
+<section id="game" class="screen">
+  <div class="hud">
+    <button class="back" data-home aria-label="Volver">‹</button>
+    <div class="title"><b id="g-title">Plato 1</b><span id="g-sub">Caldo de la abuela</span></div>
+    <div class="coins"><span class="coin"></span><span id="g-coins">100</span></div>
+  </div>
+  <div id="board" aria-live="polite"></div>
+  <div id="word" aria-live="polite"></div>
+  <div id="msg"></div>
+  <div id="bowlwrap">
+    <div class="extra">Extras: <b id="g-extra">0</b></div>
+    <div id="bowl"><svg class="plate" viewBox="0 0 400 400" aria-hidden="true"></svg><svg id="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+    <svg id="hand" viewBox="0 0 60 60" aria-hidden="true"><path d="M20 8 v28 l-6 -6 q-6 -4 -9 2 l14 18 h22 q6 0 7 -8 v-14 q0 -5 -5 -5 h-2 q-3 -5 -8 -2 q-3 -5 -8 -1 v-12 q0 -6 -6 -6 q-6 0 -6 6 z" fill="#fff" stroke="#2b1a10" stroke-width="2.5" stroke-linejoin="round"/></svg>
+  </div>
+  <div class="tools">
+    <button class="tool" id="stir">Remover</button>
+    <button class="tool" id="hint">Pista <small>· 30</small></button>
+    <button class="tool eat" id="eat">¡A comer!</button>
+  </div>
+</section>
+
+<div class="over" id="win"><div class="card">
+  <h2>¡Plato limpio!</h2>
+  <svg id="win-bowl" viewBox="0 0 300 190" width="220" aria-hidden="true"></svg>
+  <p id="win-text"></p>
+  <button class="big" id="next">Siguiente plato</button>
+  <button class="ghost" data-home style="margin-top:10px;width:100%">Menú</button>
+</div></div>
+
+<div class="over" id="help"><div class="card" style="text-align:left">
+  <h2 style="text-align:center">Cómo se juega</h2>
+  <p>Las letras de pasta flotan en el plato. <b>Desliza el dedo</b> de una a otra para formar una palabra y suelta para comértela, o <b>tócalas una a una</b> y pulsa <b>¡A comer!</b></p>
+  <p>Cada palabra buena llena sus huecos de arriba. Cuando están todos, el plato queda limpio y pasas al siguiente.</p>
+  <p>Las palabras que valen pero no tienen hueco son <b>extras</b> y dan 5 monedas. Con 30 monedas compras una <b>pista</b>. <b>Remover</b> cambia las letras de sitio.</p>
+  <button class="big" id="help-ok">¡Al lío!</button>
+</div></div>
+
+</div>
+<script id="data" type="application/json">{"levels":[{"l":"algo","t":["gol","ola","algo","lago"],"b":["loa"]},{"l":"mota","t":["amo","mota","toma"],"b":[]},{"l":"nido","t":["don","ido","nido"],"b":[]},{"l":"onda","t":["don","ando","dona","onda"],"b":[]},{"l":"arma","t":["ama","mar","amar","arma","rama"],"b":["ara"]},{"l":"mito","t":["mio","mito","timo"],"b":[]},{"l":"sede","t":["des","ese","sed","sede"],"b":["dese"]},{"l":"dira","t":["dar","ida","dira"],"b":["ria"]},{"l":"sala","t":["ala","sal","sala"],"b":["alas"]},{"l":"rico","t":["oir","rio","rico"],"b":["crio"]},{"l":"acta","t":["aca","acta","cata"],"b":["cta"]},{"l":"ramo","t":["amo","mar","amor","ramo"],"b":["aro"]},{"l":"nueva","t":["uva","nave","vena","nueva"],"b":[]},{"l":"banco","t":["con","boca","cabo","cano","banco"],"b":["nabo","oca"]},{"l":"pulso","t":["sol","uso","opus","pulso"],"b":[]},{"l":"poeta","t":["apto","ateo","pato","tope","poeta"],"b":["peto","pote","topa"]},{"l":"sobra","t":["obra","rabo","rosa","sabor","sobra"],"b":["aro","aros","obras","osa","raso","sao","sor"]},{"l":"cerro","t":["eco","cero","roce","cerro"],"b":["ocre","reo"]},{"l":"entre","t":["ente","tren","entre","tener"],"b":["ene","eter"]},{"l":"silva","t":["asi","sal","isla","vais","vals","vial","silva"],"b":[]},{"l":"serie","t":["ese","ire","irse","sere","serie"],"b":[]},{"l":"super","t":["sur","pues","pure","super"],"b":["pes"]},{"l":"noche","t":["che","con","eco","noche"],"b":["heno"]},{"l":"clase","t":["esa","sal","lesa","seca","clase"],"b":["alce","cea"]},{"l":"perro","t":["por","peor","pero","perro"],"b":["reo"]},{"l":"norte","t":["neto","reto","tren","entro","norte"],"b":["nro","reo"]},{"l":"barro","t":["obra","orar","rabo","raro","barro","borra","robar"],"b":["aro","obrar"]},{"l":"lapso","t":["ola","sal","sol","palo","paso","sapo","sopa","lapso"],"b":["loa","loas","losa","olas","osa","palos","posa","sao"]},{"l":"flota","t":["ola","tal","alto","falto","flota"],"b":["loa"]},{"l":"clima","t":["mal","mil","cima","lima","clima"],"b":["mali"]},{"l":"presa","t":["esa","par","pase","pera","pesa","persa","pesar","presa"],"b":["peras","pes"]},{"l":"sodio","t":["dos","ido","dios","odio","oido","sido","sodio"],"b":["idos","odios","oidos"]},{"l":"pardo","t":["dar","par","por","paro","proa","ropa","pardo","prado"],"b":["aro","poda","roda"]},{"l":"zorra","t":["orar","raro","roza","arroz","zorra"],"b":["aro","rozar","zar"]},{"l":"nacer","t":["arce","caer","cena","cera","crea","eran","cenar","nacer"],"b":["acne","carne","cea"]},{"l":"palma","t":["ala","ama","mal","alma","mala","mapa","pala","palma"],"b":[]},{"l":"amado","t":["ama","amo","dama","moda","amado"],"b":[]},{"l":"pesar","t":["esa","par","pase","pera","pesa","persa","pesar","presa"],"b":["peras","pes"]},{"l":"verga","t":["ver","vega","vera","grave","verga"],"b":[]},{"l":"canto","t":["con","tan","acto","cano","cota","nota","toca","canto"],"b":["cta","oca","tacon"]},{"l":"gruesa","t":["esa","sur","auge","grua","usar","gruesa","segura","suegra"],"b":["gua","rua"]},{"l":"fijado","t":["ajo","ida","ido","fija","fijo","fijado"],"b":["aji","fio"]},{"l":"organo","t":["oro","gran","grano","rango","organo"],"b":["aro","nro","ogro"]},{"l":"exacto","t":["eco","acto","ateo","cota","toca","exacto"],"b":["cea","cta","oca"]},{"l":"verdad","t":["dar","ver","dare","edad","vera","verdad"],"b":["veda"]},{"l":"seguro","t":["sur","uso","ruso","ruego","suero","grueso","seguro","suegro"],"b":["eso","reo","reos","ruegos","sor"]},{"l":"porque","t":["por","que","peor","pero","pure","puro","roque","porque"],"b":["poquer","reo"]},{"l":"escena","t":["esa","ese","san","cena","cese","sean","seca","sena","escena"],"b":["acne","cea","cenas","ene","seneca"]},{"l":"sillon","t":["sin","sol","lino","liso","sino","sillon"],"b":["lio","lios"]},{"l":"suegra","t":["esa","sur","auge","grua","usar","gruesa","segura","suegra"],"b":["gua","rua"]},{"l":"guarda","t":["dar","agua","dura","grua","aguda","guarda"],"b":["ara","arda","daga","grada","gua","rada","rua","ruda"]},{"l":"diseño","t":["des","dos","ido","sed","dios","sido","diseño"],"b":["deis","eso","idos"]},{"l":"helado","t":["ola","dale","dela","hola","lado","helado"],"b":["loa","ole"]},{"l":"humano","t":["amo","num","humo","mano","mona","humano"],"b":[]},{"l":"franco","t":["con","arco","cano","caro","faro","roca","franco"],"b":["aro","foca","nro","oca","ronca"]},{"l":"arriba","t":["abra","abrir","barra","birra","rabia","arriba"],"b":["ara","ria"]},{"l":"bondad","t":["don","ando","boda","dado","dona","onda","bando","bondad"],"b":["nabo"]},{"l":"estafa","t":["esa","fea","asta","fase","tasa","estafa"],"b":["feas","tas"]},{"l":"laguna","t":["ala","agua","aula","gala","gana","lana","luna","anual","galan","laguna"],"b":["alga","gua","gula","nalga"]},{"l":"dentro","t":["don","dote","dron","neto","reto","tren","entro","norte","orden","dentro"],"b":["nro","reo"]},{"l":"formar","t":["amo","mar","amor","faro","orar","ramo","raro","forma","formar"],"b":["aro","mofa","morra"]},{"l":"activa","t":["aca","acta","cata","cava","cita","vaca","activa"],"b":["cta"]},{"l":"idioma","t":["amo","ida","ido","mio","moda","idioma"],"b":[]},{"l":"tiempo","t":["mio","pie","mito","pito","timo","tipo","tope","tiempo"],"b":["item","mote","peto","pote"]},{"l":"cordon","t":["con","don","oro","codo","cono","coro","dron","condor","cordon"],"b":["corno","nodo","nro"]},{"l":"entera","t":["tan","ante","arte","ente","eran","tren","entre","renta","tener","entera"],"b":["ene","eter","tena","terna"]},{"l":"flauta","t":["ala","tal","alfa","alta","aula","lata","tala","falta","flauta"],"b":["uta"]},{"l":"grueso","t":["sur","uso","ruso","ruego","suero","grueso","seguro","suegro"],"b":["eso","reo","reos","ruegos","sor"]},{"l":"estima","t":["asi","esa","mes","mis","mesa","meta","misa","tema","estima"],"b":["item","mesita","metas","mies","mita","sima","tas","temas"]},{"l":"conejo","t":["con","eco","ojo","cojo","cono","conejo"],"b":[]},{"l":"dañado","t":["año","dada","dado","daño","doña","dañado"],"b":[]},{"l":"sueldo","t":["des","dos","sed","sol","uso","duelo","suelo","sueldo"],"b":["duelos","duo","eso","ole"]},{"l":"leyenda","t":["ley","ande","dale","dela","ende","leyenda"],"b":["dele","eden","ele","ene"]},{"l":"piscina","t":["asi","pan","san","sin","casi","inca","pais","pica","pisa","piscina"],"b":["anis","incas","picas","pina"]},{"l":"altitud","t":["ida","tal","tuit","util","altitud","latitud"],"b":["alud","uta"]},{"l":"ginebra","t":["ire","aire","bien","eran","gira","gran","iban","negar","negra","reina","ginebra"],"b":["brea","ria"]},{"l":"guardia","t":["dar","ida","agua","dira","dura","gira","grua","aguda","guiar","guarda","guardia"],"b":["ara","arda","daga","grada","gua","guaira","guarida","rada","ria","rua","ruda"]},{"l":"extremo","t":["mero","remo","reto","meter","metro","temer","temor","termo","extremo"],"b":["eme","eter","mote","reo"]},{"l":"navarro","t":["orar","rana","raro","vano","vara","narra","varon","navarro"],"b":["ara","aro","nro"]},{"l":"aclarar","t":["aca","ala","arca","cala","cara","carla","clara","aclarar"],"b":["ara","laca"]},{"l":"validez","t":["ida","vez","dale","dela","diez","dile","vale","vela","vial","validez"],"b":["edil","lave","leida","veda"]},{"l":"engañar","t":["area","eran","gana","gran","rana","ganar","negar","negra","engañar"],"b":["ara"]},{"l":"drenaje","t":["dar","eje","ande","dare","deja","ende","eran","jaen","reja","dejar","drenaje"],"b":["eden","ene"]},{"l":"hungaro","t":["gran","grua","hora","urna","grano","hogar","honra","rango","hungaro"],"b":["aro","gua","nro","oruga","rua"]},{"l":"bretaña","t":["abra","area","arte","atar","bata","bate","rata","arabe","tarea","traba","bretaña"],"b":["ara","atañe","baña","bañar","brea","taba"]},{"l":"sembrar","t":["esa","mar","mes","mera","mesa","besar","saber","sembrar"],"b":["arre","brea","mares","meras","remar"]},{"l":"añadido","t":["año","ida","ido","dada","dado","daño","doña","dañado","añadido"],"b":[]},{"l":"confuso","t":["con","uso","cono","coso","foco","unos","confuso"],"b":["conos","focos","foso"]},{"l":"hermoso","t":["mes","oro","mero","moro","remo","hermoso"],"b":["eso","meros","moho","moros","oros","oseo","remos","reo","reos","somo","sor"]},{"l":"experto","t":["por","peor","pero","reto","tope","porte","torpe","experto"],"b":["eter","peto","pote","reo"]}],"disp":{"poquer":"póquer","super":"super/súper","mio":"mío","hungaro":"húngaro","oir":"oír","ire":"iré","cordon":"cordón","oido":"oído","dare":"daré","mali":"malí","item":"ítem","grua":"grúa","eso":"éso","num":"núm","anis":"anís","eden":"edén","eter":"éter","seneca":"séneca","ole":"olé","crio":"crío","porque":"porqué","rua":"rúa","galan":"galán","oseo":"óseo","varon":"varón","que":"qué","rio":"río","pure":"puré","arabe":"árabe","jaen":"jaén","aca":"acá","duo":"dúo","tacon":"tacón","sillon":"sillón","pais":"país","organo":"órgano","dira":"dirá","util":"útil","aji":"ají","area":"área","asi":"así","leida":"leída","lio":"lío","carne":"carne/carné","ese":"ése","acne":"acné","sere":"seré","condor":"cóndor"}}</script>
+<script>
+"use strict";
+{
+const D=JSON.parse(document.getElementById("data").textContent);
+const LV=D.levels;
+const $=id=>document.getElementById(id);
+const disp=w=>D.disp[w]||w;
+const norm=s=>s.toLowerCase().replace(/ñ/g,"\u0001").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\u0001/g,"ñ").replace(/[^a-zñ]/g,"");
+const DISHES=[
+ {name:"Caldo de la abuela",b1:"#f6c35a",b2:"#d98d27"},
+ {name:"Gazpacho",b1:"#e8553b",b2:"#b52d1f"},
+ {name:"Crema de calabaza",b1:"#f59a3a",b2:"#d56a12"},
+ {name:"Crema de verduras",b1:"#9cc25a",b2:"#5f8a2a"},
+ {name:"Sopa de pescado",b1:"#e9a066",b2:"#b8642f"},
+ {name:"Cocido madrileño",b1:"#d8a160",b2:"#9b6430"},
+];
+const PER=15;
+const dishOf=i=>DISHES[Math.min(DISHES.length-1,Math.floor(i/PER))];
+
+/* ---------- Guardado (solo en este navegador) ---------- */
+let S={level:0,coins:150,found:{},extra:{},hints:{},sound:true,helped:false};
+try{const s=JSON.parse(localStorage.getItem("sopa.v1"));if(s)S=Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem("sopa.v1",JSON.stringify(S))}catch(e){}};
+
+/* ---------- Sonido: cada letra una nota de una escala pentatónica ---------- */
+let AC=null;
+function ac(){if(!S.sound)return null;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(e){AC=null}return AC}
+function note(f,t=0,dur=.18,type="triangle",vol=.16){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;const s=a.currentTime+t;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(vol,s+.01);g.gain.exponentialRampToValueAtTime(.001,s+dur);o.connect(g).connect(a.destination);o.start(s);o.stop(s+dur+.02)}
+const SCALE=[523.25,587.33,659.25,783.99,880,1046.5,1174.7,1318.5];
+const sfx={pick:i=>note(SCALE[Math.min(i,7)],0,.16),ok:n=>{for(let i=0;i<n;i++)note(SCALE[i%8],i*.07,.22)},bad:()=>{note(196,0,.18,"sawtooth",.07);note(155,.08,.22,"sawtooth",.07)},bonus:()=>{note(1318.5,0,.12);note(1568,.07,.2)},win:()=>{[0,2,4,5,7].forEach((k,i)=>note(SCALE[k],i*.11,.35,"triangle",.18))},stir:()=>{for(let i=0;i<6;i++)note(300+i*60,i*.04,.08,"sine",.05)}};
+
+/* ---------- Dibujo del plato ---------- */
+function plateSVG(b1,b2,steam){return `<defs><radialGradient id="g${b1.slice(1)}" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#fff2c2" stop-opacity=".9"/><stop offset=".18" stop-color="${b1}"/><stop offset="1" stop-color="${b2}"/></radialGradient><linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9dce8"/></linearGradient></defs>
+<ellipse cx="200" cy="214" rx="196" ry="186" fill="rgba(60,20,0,.28)"/>
+<circle cx="200" cy="200" r="192" fill="url(#rim)"/><circle cx="200" cy="200" r="192" fill="none" stroke="#2f6fb3" stroke-width="5" stroke-dasharray="2 14" opacity=".55"/>
+<circle cx="200" cy="200" r="160" fill="#eef0f7"/><circle cx="200" cy="204" r="150" fill="url(#g${b1.slice(1)})"/>
+<ellipse cx="150" cy="140" rx="60" ry="22" fill="#fff" opacity=".18" transform="rotate(-25 150 140)"/>
+<g fill="#fff" opacity=".22"><circle cx="270" cy="250" r="7"/><circle cx="120" cy="270" r="5"/><circle cx="250" cy="130" r="4"/><circle cx="160" cy="320" r="6"/></g>
+${steam?`<g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".35"><path d="M160 60 q-14 -22 0 -40"><animate attributeName="opacity" values=".1;.5;.1" dur="3s" repeatCount="indefinite"/></path><path d="M230 64 q-14 -22 0 -40"><animate attributeName="opacity" values=".4;.1;.4" dur="3.4s" repeatCount="indefinite"/></path></g>`:""}`}
+function smallBowl(svg,b1,b2,letters){svg.innerHTML=`<ellipse cx="150" cy="150" rx="140" ry="34" fill="rgba(60,20,0,.25)"/><path d="M14 92 h272 q-10 86 -136 86 q-126 0 -136 -86z" fill="#fff"/><path d="M14 92 h272" stroke="#d9dce8" stroke-width="6"/><ellipse cx="150" cy="92" rx="136" ry="30" fill="#eef0f7"/><ellipse cx="150" cy="94" rx="122" ry="24" fill="${b1}"/><g font-family="Baloo 2" font-weight="800" font-size="30" fill="#fff1cf" stroke="#c08a3e" stroke-width="2" paint-order="stroke" text-anchor="middle">${letters.split("").map((c,i)=>`<text x="${70+i*32}" y="${102+(i%2?-8:6)}" transform="rotate(${(i%3-1)*12} ${70+i*32} 96)">${c}</text>`).join("")}</g><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"><path d="M120 50 q-10 -16 0 -30"/><path d="M175 54 q-10 -16 0 -30"/></g><path d="M240 30 l40 70" stroke="#c9cfe6" stroke-width="10" stroke-linecap="round"/>`}
+
+/* ---------- Partida ---------- */
+let G=null;
+const bowl=$("bowl"),plate=bowl.querySelector("svg.plate"),trail=$("trail");
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function layout(n){
+  // anillo con un poco de desorden; con 6 o más letras, una en el centro
+  const pts=[];const center=n>=6;const ring=center?n-1:n;const off=Math.random()*Math.PI*2;
+  for(let i=0;i<ring;i++){const a=off+i*2*Math.PI/ring+(Math.random()-.5)*.25;const r=(n<=4?24:27)+(Math.random()-.5)*3;pts.push([50+r*Math.cos(a),51+r*Math.sin(a)])}
+  if(center)pts.push([50+(Math.random()-.5)*3,51+(Math.random()-.5)*3]);
+  return shuffle(pts);
+}
+function start(i){
+  i=Math.max(0,Math.min(LV.length-1,i));
+  const L=LV[i],d=dishOf(i);
+  G={i,L,letters:shuffle(L.l.split("")),sel:[],found:new Set(S.found[i]||[]),extra:new Set(S.extra[i]||[]),hints:S.hints[i]||{},drag:false,moved:0};
+  document.documentElement.style.setProperty("--broth",d.b1);
+  plate.innerHTML=plateSVG(d.b1,d.b2,true);
+  $("g-title").textContent=`Plato ${i+1}`;$("g-sub").textContent=d.name;
+  $("g-extra").textContent=G.extra.size;$("g-coins").textContent=S.coins;
+  bowl.querySelectorAll(".pasta").forEach(e=>e.remove());
+  const pos=layout(G.letters.length);
+  G.els=G.letters.map((c,k)=>{const b=document.createElement("button");b.className="pasta";b.dataset.k=k;b.setAttribute("aria-label","Letra "+c.toUpperCase());
+    b.style.left=pos[k][0]+"%";b.style.top=pos[k][1]+"%";b.innerHTML=`<b style="--r:${Math.round((Math.random()-.5)*36)}deg;animation-delay:${(-Math.random()*3).toFixed(2)}s">${c}</b>`;bowl.appendChild(b);return b});
+  G.pos=pos;
+  renderBoard();renderWord();msg("");show("game");fitBowl();
+  if(!S.helped){setTimeout(tutorial,500)}
+}
+function renderBoard(flash){
+  const t=G.L.t,n=t.length;setTimeout(fitBowl,0);const size=n>9?22:n>6?25:28;
+  $("board").style.setProperty("--s",size+"px");
+  $("board").innerHTML=t.map(w=>{const f=G.found.has(w);const h=G.hints[w]||0;
+    return `<div class="w ${f?"found":""} ${flash===w?"flash":""}" data-w="${w}">${[...w].map((c,j)=>`<i class="${!f&&j<h?"hint":""}" style="animation-delay:${j*.06}s">${f||j<h?c:""}</i>`).join("")}</div>`}).join("");
+}
+function renderWord(cls){const w=$("word");w.className=cls||"";w.innerHTML=G.sel.map(k=>`<span>${G.letters[k]}</span>`).join("");
+  G.els.forEach((e,k)=>e.classList.toggle("sel",G.sel.includes(k)));
+  const r=bowl.getBoundingClientRect();
+  trail.innerHTML=G.sel.length>1?`<polyline points="${G.sel.map(k=>G.pos[k].join(",")).join(" ")}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`:"";
+}
+let msgT=null;function msg(t){$("msg").textContent=t;clearTimeout(msgT);if(t)msgT=setTimeout(()=>$("msg").textContent="",1800)}
+function floatTxt(t){const f=document.createElement("div");f.className="float";f.textContent=t;f.style.left="50%";f.style.top="40%";f.style.transform="translateX(-50%)";$("bowlwrap").appendChild(f);setTimeout(()=>f.remove(),1200)}
+function pick(k){if(G.sel.includes(k)){if(G.sel[G.sel.length-1]===k){G.sel.pop();renderWord()}else if(G.sel[G.sel.length-2]===k){G.sel.pop();renderWord()}return}
+  G.sel.push(k);sfx.pick(G.sel.length-1);renderWord()}
+function submit(){
+  const w=G.sel.map(k=>G.letters[k]).join("");if(!w)return;
+  const done=cls=>{renderWord(cls);setTimeout(()=>{G.sel=[];renderWord()},cls==="bad"?380:520)};
+  if(w.length<3){msg("Mínimo tres letras");sfx.bad();return done("bad")}
+  if(G.L.t.includes(w)){
+    if(G.found.has(w)){msg("¡Esa ya está en el plato!");const el=$("board").querySelector(`[data-w="${w}"]`);if(el){el.classList.remove("again");void el.offsetWidth;el.classList.add("again")}sfx.bad();return done("bad")}
+    G.found.add(w);S.found[G.i]=[...G.found];save();sfx.ok(w.length);msg(`¡${disp(w).toUpperCase()}!`);renderBoard(w);done("ok");
+    if(G.found.size===G.L.t.length)setTimeout(win,900);return}
+  if(G.L.b.includes(w)){
+    if(G.extra.has(w)){msg("Ese extra ya lo tienes");sfx.bad();return done("bad")}
+    G.extra.add(w);S.extra[G.i]=[...G.extra];S.coins+=5;save();$("g-extra").textContent=G.extra.size;$("g-coins").textContent=S.coins;sfx.bonus();msg(`Extra: ${disp(w)} · +5`);floatTxt("+5");return done("bonus")}
+  msg("Esa no está en el menú");sfx.bad();done("bad")
+}
+function win(){
+  const n=G.extra.size;const prize=10+G.L.t.length*2;S.coins+=prize;
+  if(S.level<=G.i)S.level=G.i+1;save();sfx.win();
+  const d=dishOf(G.i);smallBowl($("win-bowl"),d.b1,d.b2,G.L.l.slice(0,5));
+  $("win-text").innerHTML=`${G.L.t.length} palabras${n?` y ${n} extra${n>1?"s":""}`:""}. Has ganado <b>${prize}</b> monedas.<br>La palabra más larga: <b>${disp(G.L.t.slice().sort((a,b)=>b.length-a.length)[0]).toUpperCase()}</b>`;
+  $("next").textContent=G.i+1>=LV.length?"Volver a empezar":(Math.floor((G.i+1)/PER)>Math.floor(G.i/PER)?`Nuevo plato: ${dishOf(G.i+1).name}`:"Siguiente plato");
+  $("win").classList.add("on");
+}
+$("next").onclick=()=>{$("win").classList.remove("on");start(G.i+1>=LV.length?0:G.i+1)};
+$("eat").onclick=submit;
+$("stir").onclick=()=>{if(!G)return;G.sel=[];G.pos=layout(G.letters.length);G.els.forEach((e,k)=>{e.style.left=G.pos[k][0]+"%";e.style.top=G.pos[k][1]+"%"});renderWord();sfx.stir()};
+$("hint").onclick=()=>{
+  if(S.coins<30){msg("Te faltan monedas: busca palabras extra");sfx.bad();return}
+  const left=G.L.t.filter(w=>!G.found.has(w)).sort((a,b)=>a.length-b.length);if(!left.length)return;
+  const w=left.find(x=>(G.hints[x]||0)<x.length-1)||left[0];
+  G.hints[w]=(G.hints[w]||0)+1;S.hints[G.i]=G.hints;S.coins-=30;save();$("g-coins").textContent=S.coins;renderBoard();note(880,0,.2);
+  if(G.hints[w]>=w.length){G.found.add(w);S.found[G.i]=[...G.found];save();renderBoard(w);if(G.found.size===G.L.t.length)setTimeout(win,700)}
+};
+
+function fitBowl(){const r=$("bowlwrap").getBoundingClientRect();const s=Math.max(200,Math.min(r.width,r.height-4,440));bowl.style.width=s+"px"}
+window.addEventListener("resize",()=>G&&fitBowl());
+/* Dedo: arrastrar o tocar */
+const at=(x,y)=>{const el=document.elementFromPoint(x,y);const p=el&&el.closest&&el.closest(".pasta");return p?+p.dataset.k:null};
+bowl.addEventListener("pointerdown",e=>{const k=at(e.clientX,e.clientY);if(k===null)return;e.preventDefault();hideHand();ac();
+  G.drag=true;G.moved=0;G.startedWith=G.sel.length;
+  if(!G.sel.includes(k))pick(k);else if(G.sel[G.sel.length-1]===k){G.tapLast=true}});
+window.addEventListener("pointermove",e=>{if(!G||!G.drag)return;const k=at(e.clientX,e.clientY);if(k===null)return;
+  const el=G.els[k].getBoundingClientRect();if(Math.hypot(e.clientX-(el.left+el.width/2),e.clientY-(el.top+el.height/2))>el.width*.42)return;
+  const last=G.sel[G.sel.length-1];if(k===last)return;
+  if(!G.sel.includes(k)){pick(k);G.moved++}});
+window.addEventListener("pointerup",()=>{if(!G||!G.drag)return;G.drag=false;
+  if(G.moved>0&&G.sel.length>=2){submit()}
+  else if(G.tapLast){G.sel.pop();renderWord()}
+  G.tapLast=false});
+/* Teclado del ordenador */
+window.addEventListener("keydown",e=>{if(!G||!$("game").classList.contains("on"))return;
+  if(e.key==="Enter")return submit();if(e.key==="Backspace"){G.sel.pop();return renderWord()}
+  const c=norm(e.key);if(c.length!==1)return;const k=G.letters.findIndex((x,i)=>x===c&&!G.sel.includes(i));if(k>=0)pick(k)});
+
+/* Tutorial: la mano dibuja la primera palabra */
+function tutorial(){const w=G.L.t[0];const used=[];const ks=[...w].map(c=>{const k=G.letters.findIndex((x,i)=>x===c&&!used.includes(i));used.push(k);return k});
+  const h=$("hand"),wr=$("bowlwrap").getBoundingClientRect(),br=bowl.getBoundingClientRect();
+  const P=k=>[br.left-wr.left+G.pos[k][0]/100*br.width,br.top-wr.top+G.pos[k][1]/100*br.height];
+  let step=0;h.style.display="block";h.style.transition="none";
+  const go=()=>{if(h.style.display==="none")return;if(step>ks.length){step=0;G.sel=[];renderWord()}
+    if(step<ks.length){const [x,y]=P(ks[step]);h.style.transition=step?"left .5s,top .5s":"none";h.style.left=(x-14)+"px";h.style.top=(y-6)+"px";const cur=step;setTimeout(()=>{if(h.style.display!=="none"&&!G.sel.includes(ks[cur])){G.sel.push(ks[cur]);renderWord()}},450)}
+    step++;G.tutT=setTimeout(go,step>ks.length?1400:650)};
+  msg("Desliza el dedo por las letras");go()}
+function hideHand(){const h=$("hand");if(h.style.display==="block"){h.style.display="none";clearTimeout(G.tutT);G.sel=[];renderWord();S.helped=true;save()}}
+
+/* ---------- Pantallas ---------- */
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));if(id==="home")renderHome();if(id==="menu")renderMenu()}
+function renderHome(){const i=Math.min(S.level,LV.length-1);smallBowl($("home-bowl"),dishOf(i).b1,dishOf(i).b2,"sopas");
+  $("play").textContent=S.level?`Seguir · Plato ${i+1}`:"Jugar";$("home-sub").textContent=`${dishOf(i).name} · ${S.coins} monedas`;
+  $("sound-btn").textContent="Sonido: "+(S.sound?"sí":"no")}
+function renderMenu(){$("dishes").innerHTML=DISHES.map((d,di)=>{const from=di*PER;if(from>=LV.length)return"";
+  return `<div class="dish"><h3><i style="background:${d.b1}"></i>${d.name}</h3><div class="lv">${LV.slice(from,from+PER).map((_,j)=>{const i=from+j;const st=i<S.level?"done":i===S.level?"cur":"";return `<button class="${st}" data-i="${i}" ${i>S.level?"disabled":""} aria-label="Plato ${i+1}">${i+1}</button>`}).join("")}</div></div>`}).join("");
+  $("dishes").querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>start(+b.dataset.i))}
+$("play").onclick=()=>{ac();start(Math.min(S.level,LV.length-1))};
+$("menu-btn").onclick=()=>show("menu");
+$("help-btn").onclick=()=>$("help").classList.add("on");
+$("help-ok").onclick=()=>$("help").classList.remove("on");
+$("sound-btn").onclick=()=>{S.sound=!S.sound;save();renderHome()};
+document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>{$("win").classList.remove("on");show("home")});
+renderHome();
+window.__G=()=>G;window.__S=()=>S;
+}
+</script>
+</body>
+</html>

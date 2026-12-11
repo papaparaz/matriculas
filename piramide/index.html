@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Pirámide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: aventura tranquila al atardecer. IDEA: construir una pirámide bloque a bloque.
+   PICTURE: la pirámide de piedra con letras grabadas sobre dunas. COLOUR: cielo índigo a naranja, arenisca, turquesa para acierto.
+   TYPE: Lilita One para títulos y letras grabadas, Nunito para texto. LAYOUT: pirámide arriba, fichas y botones abajo. */
+:root{--sky1:#22194a;--sky2:#7b3f6e;--sky3:#f0874a;--sand:#e9b872;--stone:#e2b06b;--stone2:#b9823f;--ink:#3b230e;--turq:#2ec4b6;--gold:#ffd166}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:Nunito,system-ui,sans-serif;color:#fff7ea;background:linear-gradient(var(--sky1),var(--sky2) 45%,var(--sky3) 78%,var(--sand) 78%)}
+button{font:inherit;color:inherit;cursor:pointer}
+#app{position:relative;height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
+.screen{display:none;flex:1;flex-direction:column;min-height:0}.screen.on{display:flex}
+.T{font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-weight:400}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Pirámide"><meta name="theme-color" content="#22194A"></head>
+<body>
+<svg aria-hidden="true" style="position:fixed;inset:auto 0 0 0;width:100%;height:30%;pointer-events:none" viewBox="0 0 400 120" preserveAspectRatio="none"><path d="M0 40 Q80 10 170 38 T400 30 V120 H0z" fill="#d99c58"/><path d="M0 70 Q120 40 230 72 T400 64 V120 H0z" fill="#e9b872"/><path d="M0 95 Q140 78 260 98 T400 92 V120 H0z" fill="#f2c98b"/></svg>
+<div id="app">
+
+<style>
+#home{align-items:center;justify-content:center;text-align:center;gap:8px}
+#home h1{font-size:60px;margin:0;color:var(--gold);text-shadow:0 5px 0 #8a4a1c,0 10px 24px rgba(0,0,0,.35);letter-spacing:.02em}
+#home p{margin:0 0 6px;font-weight:700;opacity:.9}
+.sun{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,#ffe9a8,#ffb347 60%,rgba(255,140,60,0) 72%);margin:0 auto -30px}
+.big{display:block;width:100%;max-width:320px;margin:0 auto;border:0;border-radius:18px;padding:16px;font-size:24px;background:var(--turq);color:#08332f;box-shadow:0 6px 0 #1b7d74}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #1b7d74}
+.ghost{border:0;background:rgba(255,255,255,.16);border-radius:14px;padding:12px 16px;font-weight:800;font-size:16px;backdrop-filter:blur(2px)}
+.row{display:flex;gap:10px;max-width:320px;margin:10px auto 0;width:100%}.row>*{flex:1}
+</style>
+<section id="home" class="screen on">
+  <div class="sun" aria-hidden="true"></div>
+  <svg viewBox="0 0 220 120" width="220" aria-hidden="true" style="margin:0 auto"><polygon points="110,6 214,116 6,116" fill="#e2b06b"/><polygon points="110,6 214,116 110,116" fill="#b9823f"/><g stroke="#8a5a28" stroke-width="1.5" opacity=".5"><line x1="88" y1="30" x2="132" y2="30"/><line x1="66" y1="54" x2="154" y2="54"/><line x1="44" y1="78" x2="176" y2="78"/><line x1="22" y1="100" x2="198" y2="100"/></g></svg>
+  <h1 class="T">Pirámide</h1>
+  <p>Suma una letra, cambia el orden, sube un piso.</p>
+  <button class="big T" id="play">Jugar</button>
+  <div class="row"><button class="ghost" id="lv-btn">Niveles</button><button class="ghost" id="daily-btn">Del día</button></div>
+  <div class="row"><button class="ghost" id="help-btn">Cómo se juega</button><button class="ghost" id="snd">Sonido: sí</button></div>
+  <p id="home-sub" style="margin-top:10px;opacity:.85"></p>
+</section>
+
+<style>
+.top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.back{width:44px;height:44px;border:0;border-radius:14px;background:rgba(255,255,255,.16);font-size:24px;font-weight:800}
+.top h2{margin:0;font-size:26px;flex:1}
+.pill{background:rgba(0,0,0,.25);border-radius:999px;padding:7px 12px;font-weight:800}
+#levels .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;overflow:auto;padding:4px 2px 30px}
+#levels .grid button{border:0;border-radius:10px;background:var(--stone);color:var(--ink);height:54px;font-size:20px;box-shadow:inset 0 -6px 0 var(--stone2);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+#levels .grid button small{font-family:Nunito;font-size:11px;color:#8a4a1c;letter-spacing:-1px}
+#levels .grid button:disabled{opacity:.35}
+#levels .grid button.cur{background:var(--gold)}
+</style>
+<section id="levels" class="screen">
+  <div class="top"><button class="back" data-home aria-label="Volver">‹</button><h2 class="T">Niveles</h2><span class="pill" id="lv-stars">★ 0</span></div>
+  <div class="grid" id="lv-grid"></div>
+</section>
+
+<style>
+#game{gap:8px}
+#pyr{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-height:0;padding-bottom:4px}
+.fl{display:flex;gap:3px;transition:transform .3s}
+.fl i{width:var(--b,38px);height:calc(var(--b,38px)*1.05);border-radius:5px;background:var(--stone);box-shadow:inset 0 -5px 0 var(--stone2),inset 0 2px 0 rgba(255,255,255,.35);font-style:normal;display:flex;align-items:center;justify-content:center;font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-size:calc(var(--b,38px)*.6);color:var(--ink);text-transform:uppercase}
+.fl.todo i{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+.fl.cur i{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 2px var(--gold)}
+.fl.cur i.f{background:#fff3d6;box-shadow:inset 0 -5px 0 #d9b98a}
+.fl.cur i.h{color:#8a4a1c;background:#ffe39a}
+.fl.done.new i{animation:drop .5s backwards}
+.fl.bad{animation:shake .35s}
+@keyframes drop{0%{transform:translateY(-30px);opacity:0}70%{transform:translateY(3px)}100%{transform:none;opacity:1}}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#rule{display:flex;align-items:center;justify-content:center;gap:8px;font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-size:22px;letter-spacing:.04em;margin:2px 0 8px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.3)}#rule b{background:var(--gold);color:#3a2300;border-radius:7px;padding:0 9px;box-shadow:0 3px 0 #c99a1d;text-shadow:none}#rule small{font-family:Nunito,sans-serif;font-weight:800;font-size:14px;opacity:.85}.tile.nw{position:relative}.tile.nw::after{content:"nueva";position:absolute;top:-9px;left:50%;transform:translateX(-50%);font:800 10px Nunito,sans-serif;text-transform:uppercase;letter-spacing:.05em;background:#3a2300;color:var(--gold);padding:1px 6px;border-radius:6px}#msg{height:24px;text-align:center;font-weight:800;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+#tiles{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;min-height:62px}
+.tile{width:46px;height:56px;border:0;border-radius:10px;background:#fff7ea;color:var(--ink);font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-size:28px;box-shadow:0 5px 0 #c9a77a;text-transform:uppercase;transition:transform .15s,opacity .15s}
+.tile.nw{background:var(--gold);box-shadow:0 5px 0 #c99a1d}
+.tile.used{opacity:.25;transform:translateY(4px);box-shadow:none}
+.tools{display:flex;gap:8px}
+.tool{flex:1;border:0;border-radius:16px;background:rgba(43,23,8,.55);height:52px;font-weight:800;font-size:15px;color:#fff7ea}
+.tool:active{transform:translateY(2px)}
+.over{position:fixed;inset:0;background:rgba(20,10,30,.6);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
+.over.on{display:flex}
+.box{background:#fff7ea;color:var(--ink);border-radius:26px;padding:24px;max-width:380px;width:100%;text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.25);animation:pop .4s}
+@keyframes pop{0%{transform:scale(.5)}70%{transform:scale(1.05)}100%{transform:scale(1)}}
+.box h2{margin:0;font-size:34px;color:#c0572a}
+.stars{font-size:44px;color:var(--gold);text-shadow:0 3px 0 #c99a1d;letter-spacing:6px;margin:6px 0}
+.stars .off{color:#e3d6bf;text-shadow:none}
+.box p{font-weight:700;margin:6px 0 16px}
+</style>
+<section id="game" class="screen">
+  <div class="top"><button class="back" data-home aria-label="Volver">‹</button><h2 class="T" id="g-title">Nivel 1</h2><span class="pill" id="g-stars">★★★</span></div>
+  <div id="pyr" aria-live="polite"></div>
+  <div id="msg"></div>
+  <div id="rule"></div>
+  <div id="tiles"></div>
+  <div class="tools"><button class="tool" id="mix">Mezclar</button><button class="tool" id="del">Borrar</button><button class="tool" id="hint">Pista</button></div>
+</section>
+
+<div class="over" id="win"><div class="box">
+  <h2 class="T" id="win-h">¡Cima!</h2>
+  <div class="stars" id="win-stars"></div>
+  <p id="win-p"></p>
+  <button class="big T" id="next">Siguiente</button>
+  <button class="ghost" data-home style="margin-top:10px;width:100%;background:#efe1c6;color:#3b230e">Menú</button>
+</div></div>
+<div class="over" id="help"><div class="box" style="text-align:left">
+  <h2 class="T" style="text-align:center">Cómo se juega</h2>
+  <p>Empiezas arriba con una palabra de tres letras. En cada piso te damos <b>sus letras más una nueva</b> (en amarillo).</p>
+  <p>Toca las fichas en el orden correcto, o escríbelas, para formar una palabra con <b>todas</b> ellas. Así bajas piso a piso hasta la base.</p>
+  <p>Terminar sin pistas da tres estrellas. Cada pista quita media estrella.</p>
+  <button class="big T" id="help-ok">¡A construir!</button>
+</div></div>
+</div>
+
+<script id="data" type="application/json">{"levels":[[["uso"],["ruso"],["curso","surco"],["oscuro"],["curioso"]],[["gol"],["algo","lago","galo"],["largo"],["gloria","gorila"],["milagro"]],[["ido"],["sido","dios","idos"],["adios","diosa"],["salido"],["aliados","aislado"]],[["aca"],["cara","arca"],["carga","cagar"],["gracia"],["grafica"]],[["rio"],["tiro","trio","rito"],["ritmo"],["merito"],["termino"]],[["mio"],["mito","timo"],["ritmo"],["merito"],["termino"]],[["san"],["sean","sena"],["andes","senda","densa","danes","sedan"],["senado"],["pensado"]],[["esa"],["pase","pesa"],["pesar","presa","pares","persa","peras"],["pensar","prensa"],["persona"],["personal"]],[["ama"],["cama"],["marca"],["marcha"],["marchar"]],[["par"],["ropa","paro","proa"],["prado","pardo"],["rapido"],["podrias","disparo","rapidos"]],[["nos"],["sano","anos","asno"],["ondas","sonda","danos","donas"],["senado"],["pensado"]],[["amo"],["mano","mona"],["mando"],["moneda"],["mediano"]],[["vio"],["vino","ovni"],["envio"],["viento"],["invento"]],[["oro"],["otro","orto","roto","toro"],["torno","trono"],["tronco"],["control"]],[["gol"],["algo","lago","galo"],["largo"],["gloria","gorila"],["obligar"]],[["ver"],["vera"],["valer","velar"],["elevar"],["revelar"]],[["tan"],["ante","tena"],["renta","terna"],["entrar","rentar"],["ternura"]],[["tos"],["esto"],["resto","retos","toser"],["tesoro","sorteo"],["soltero"]],[["ire"],["dire"],["decir"],["creido"],["crecido"]],[["aca"],["casa","saca"],["causa"],["pascua"],["pascual","capsula"]],[["mal"],["mala","alma"],["llama","malla"],["llamar"],["muralla"]],[["ama"],["mala","alma"],["llama","malla"],["llamar"],["muralla"]],[["ala"],["alla"],["llama","malla"],["llamar"],["muralla"]],[["una"],["luna"],["anual"],["anular"],["natural"]],[["tal"],["tela"],["letal","talle"],["ballet"],["botella"]],[["don"],["onda","ando","dona"],["mando"],["moneda"],["abdomen"]],[["ida"],["dira"],["odiar","arido"],["rapido"],["podrias","disparo","rapidos"]],[["ara"],["cara","arca"],["marca"],["camara"],["mascara","camaras"]],[["sao"],["caso","cosa","saco","asco","caos","ocas"],["casco"],["acceso"],["escocia"]],[["sao"],["paso","sopa","sapo","posa"],["posta","pasto","patos","aptos"],["tropas","pastor","trapos","partos","portas"],["postura"]],[["por"],["pero","peor"],["poder","pedro","podre"],["predio"],["perdido"]],[["dos"],["sido","dios","idos"],["adios","diosa"],["asedio","odisea"],["estadio"]],[["dos"],["sido","dios","idos"],["adios","diosa"],["asedio","odisea"],["desafio"]],[["nos"],["seno"],["censo"],["cesion","necios"],["seccion"]],[["ido"],["sido","dios","idos"],["adios","diosa"],["asedio","odisea"],["desafio"]],[["con"],["cano"],["banco"],["carbon","cabron","bronca"],["carbono"]],[["con"],["cano"],["ancho","nacho"],["anoche"],["ochenta"]],[["ola"],["lado"],["caldo"],["calido"],["cordial"]],[["duo"],["duro","rudo"],["crudo"],["cuadro","curado"],["cruzado"]],[["por"],["ropa","paro","proa"],["prado","pardo"],["padron"],["padrino"]],[["del"],["dale","dela"],["aldea"],["velada"],["llevada"]],[["ven"],["nave","vena"],["venia"],["enviar"],["vinagre"]],[["ido"],["odio","oido"],["podio"],["podido"],["podrido"]],[["san"],["sano","anos","asno"],["salon","lonas"],["alonso","solano"],["salomon"]],[["tas"],["tras"],["artes","resta"],["teresa"],["maestre","remates"]],[["tas"],["tasa","asta"],["atras","ratas"],["saltar","astral"],["alturas","austral"]],[["ene"],["ente"],["entre","tener"],["entero","eterno"],["obtener"]],[["sal"],["lesa"],["clase"],["escala"],["esclava"]],[["bol"],["bola","loba"],["labio"],["diablo"],["cabildo"]],[["sao"],["caso","cosa","saco","asco","caos","ocas"],["acaso"],["casado"],["damasco"]],[["aro"],["obra","rabo"],["broma"],["sombra","bromas"],["asombro"]],[["don"],["onda","ando","dona"],["ronda","donar"],["adorno"],["honrado"]],[["rol"],["lora"],["largo"],["regalo"],["arreglo"]],[["bol"],["bola","loba"],["balon"],["blando"],["nublado"]],[["oro"],["otro","orto","roto","toro"],["corto"],["tronco"],["confort"]],[["gil"],["liga","agil"],["ligar"],["gloria","gorila"],["obligar"]],[["ven"],["nave","vena"],["venia"],["vecina"],["vencida"]],[["gil"],["liga","agil"],["igual"],["aguila","iguala"],["igualar"]],[["sor"],["rosa","aros","raso"],["obras","sabor","sobra"],["sombra","bromas"],["asombro"]],[["zar"],["raza"],["cazar"],["azucar"],["cruzada"]],[["zar"],["raza"],["traza"],["trazar"],["terraza"]],[["ora"],["obra","rabo"],["barco","cobra"],["carbon","cabron","bronca"],["carbono"]],[["esa"],["pase","pesa"],["pesar","presa","pares","persa","peras"],["espera"],["esperar"],["respetar"]],[["pan"],["pena"],["penas","panes"],["pensar","prensa"],["persona"],["personal"]],[["oro"],["robo"],["bordo"],["robado"],["probado"],["aprobado"]],[["eco"],["seco","ecos"],["coste","cesto"],["sector","cortes","rectos","tercos"],["secreto"],["respecto","espectro"]],[["mar"],["amor","ramo"],["marco"],["compra"],["comprar"],["comparar"]],[["ola"],["alto"],["altos","salto"],["platos","postal"],["pistola"],["hospital"]],[["tan"],["nota"],["canto","tacon"],["acento"],["encanto"],["contenta"]],[["rio"],["giro"],["riego","regio"],["region","origen"],["ingreso"],["agresion"]],[["tos"],["esto"],["coste","cesto"],["sector","cortes","rectos","tercos"],["secreto"],["estrecho"]],[["tic"],["cita"],["etica"],["cierta"],["directa"],["directas","discreta"]],[["tic"],["cita"],["citar"],["cierta"],["ciertas","escrita"],["directas","discreta"]],[["dar"],["dura","ruda"],["rueda"],["cuerda","educar"],["acuerdo","ecuador"],["cuaderno"]],[["eco"],["doce"],["cerdo","credo","cedro"],["acorde","recado"],["acuerdo","ecuador"],["cuaderno"]],[["pan"],["pana"],["plana","panal"],["planta"],["planeta"],["plantear","parlante","paternal","parental","prenatal"]],[["esa"],["fase","feas"],["frase","fresa"],["fresca"],["frances"],["confesar"]],[["fea"],["fase","feas"],["frase","fresa"],["fresca"],["frances"],["confesar"]],[["ire"],["irse"],["serio"],["reinos","senior"],["presion"],["opresion","pioneros"]],[["mal"],["mala","alma"],["calma"],["calmar"],["marcial"],["mariscal"]],[["aca"],["cama"],["calma"],["calmar"],["marcial"],["mariscal"]],[["ala"],["mala","alma"],["calma"],["calmar"],["marcial"],["mariscal"]],[["dar"],["dare"],["tarde"],["detras","tardes"],["estrada","desatar"],["destacar"]],[["ara"],["area"],["tarea"],["alerta"],["lateral"],["estallar"]],[["por"],["pero","peor"],["poder","pedro","podre"],["predio"],["periodo","poderio"],["promedio"]],[["ese"],["este"],["estes"],["estres"],["sureste","suertes"],["suroeste"]],[["tos"],["esto"],["oeste"],["estero"],["secreto"],["estrecho"]],[["eco"],["seco","ecos"],["censo"],["cesion","necios"],["sincero"],["recesion"]],[["tal"],["alta","lata","tala"],["natal"],["planta"],["platano"],["pantalon"]],[["ola"],["lado"],["lados","saldo"],["salado","alados"],["salvado","lavados"],["salvador"]],[["con"],["cano"],["canto","tacon"],["contra","contar","carton","cantor"],["cortina"],["traccion"]],[["par"],["ropa","paro","proa"],["parto","tropa","porta","optar","trapo","rapto"],["tropas","pastor","trapos","partos","portas"],["apostar"],["traspaso"]],[["ara"],["cara","arca"],["sacar","caras","casar","arcas","sacra"],["casera","aceras"],["escalar"],["escalera"]],[["dar"],["dare"],["madre"],["demora","madero"],["mercado"],["compadre"]],[["vil"],["vial"],["viola","oliva"],["violar","olivar"],["olvidar"],["violador"]],[["ene"],["ente"],["gente"],["agente"],["entrega"],["entregar"]],[["ene"],["ente"],["entre","tener"],["entero","eterno"],["estreno","noreste","enteros","eternos"],["sostener","estrenos"]],[["nos"],["sino"],["simon"],["mision"],["omision"],["sinonimo","insomnio"]],[["rol"],["lora"],["claro","calor","colar"],["locura","ocular"],["ocultar"],["articulo"]],[["tan"],["nota"],["notar","raton","torna","antro"],["montar"],["materno"],["tormenta"]],[["amo"],["mano","mona"],["norma","ramon","roman"],["morena"],["materno"],["comentar"]],[["aro"],["amor","ramo"],["tomar","tramo"],["montar"],["materno"],["comentar"]],[["amo"],["toma","mota"],["manto","monta","maton"],["montar"],["materno"],["fomentar"]],[["rol"],["lora"],["valor","volar"],["violar","olivar"],["olvidar"],["violador"]],[["don"],["onda","ando","dona"],["ronda","donar"],["dragon"],["ganador"],["galardon"]],[["pio"],["pico"],["epico"],["precio","perico"],["precios","preciso","persico","pericos"],["preciosa"]],[["lic"],["clic"],["ciclo"],["ciclon"],["leccion"],["eleccion"]],[["tal"],["alta","lata","tala"],["natal"],["planta"],["platano"],["patronal"]],[["ala"],["alta","lata","tala"],["plata"],["planta"],["plantar"],["patronal"]],[["ese"],["este"],["oeste"],["estero"],["respeto"],["repuesto"]],[["ese"],["este"],["peste"],["preste"],["respeto"],["repuesto"]],[["ora"],["amor","ramo"],["forma"],["formal"],["formula"],["formular"]]],"disp":{"merito":"mérito","ramon":"ramón","azucar":"azúcar","persico":"pérsico","region":"región","articulo":"artículo","dire":"diré","padron":"padrón","agil":"ágil","alla":"allá","sedan":"sedán","frances":"francés","etica":"ética","raton":"ratón","satira":"sátira","arido":"árido","leccion":"lección","salomon":"salomón","este":"éste","podre":"podré","cortes":"cortés","eleccion":"elección","platano":"plátano","podrias":"podrías","salon":"salón","cabron":"cabrón","galardon":"galardón","opresion":"opresión","epico":"épico","ciclon":"ciclón","maton":"matón","dira":"dirá","rapido":"rápido","formula":"fórmula","area":"área","camara":"cámara","estres":"estrés","diametro":"diámetro","grafica":"gráfica","cesion":"cesión","mio":"mío","aca":"acá","mision":"misión","aguila":"águila","desafio":"desafío","carbon":"carbón","trio":"trío","traccion":"tracción","pio":"pío","calido":"cálido","seccion":"sección","detras":"detrás","adios":"adiós","dare":"daré","agresion":"agresión","danes":"danés","pantalon":"pantalón","esto":"ésto","simon":"simón","oido":"oído","mascara":"máscara","carton":"cartón","ire":"iré","presion":"presión","periodo":"período","balon":"balón","poderio":"poderío","atras":"atrás","termino":"término","estes":"estés","capsula":"cápsula","sinonimo":"sinónimo","dragon":"dragón","tacon":"tacón","roman":"román","duo":"dúo","rio":"río","recesion":"recesión","envio":"envío","creido":"creído","omision":"omisión","ese":"ése"}}</script>
+<script>
+"use strict";
+{
+const D=JSON.parse(document.getElementById("data").textContent);
+const LV=D.levels;const $=id=>document.getElementById(id);
+const disp=w=>D.disp[w]||w;
+const sorted=w=>[...w].sort().join("");
+const norm=s=>s.toLowerCase().replace(/ñ/g,"\u0001").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\u0001/g,"ñ").replace(/[^a-zñ]/g,"");
+let S={level:0,stars:{},sound:true,daily:{},helped:false};
+try{const s=JSON.parse(localStorage.getItem("piramide.v1"));if(s)S=Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem("piramide.v1",JSON.stringify(S))}catch(e){}};
+let AC=null;function note(f,t=0,d=.2,v=.15,type="triangle"){if(!S.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;const s=AC.currentTime+t;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.01);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g).connect(AC.destination);o.start(s);o.stop(s+d+.05)}catch(e){}}
+const SC=[392,440,523.25,587.33,659.25,783.99,880,1046.5,1174.7];
+const sfx={tap:i=>note(SC[Math.min(i,8)],0,.14,.12),floor:n=>{for(let i=0;i<=n;i++)note(SC[i],i*.06,.25)},bad:()=>{note(170,0,.2,.08,"sawtooth")},win:()=>[0,2,4,7,8].forEach((k,i)=>note(SC[k],i*.12,.45,.16))};
+
+let G=null;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function dayIndex(){const d=new Date();const k=d.getFullYear()*372+d.getMonth()*31+d.getDate();return (k*7919)%LV.length}
+function dayKey(){const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`}
+function start(i,daily){
+  const L=LV[i];G={i,daily,L,rows:[L[0][0]],step:1,hints:0,hintPos:0,sel:[],tiles:[]};
+  $("g-title").textContent=daily?"Pirámide del día":`Nivel ${i+1}`;show("game");newFloor();
+}
+function bsize(){const n=G.L[G.L.length-1][0].length;const w=Math.min(document.getElementById("app").clientWidth-28,452);return Math.min(44,Math.floor((w-(n-1)*3)/n))}
+function newFloor(){
+  if(G.step>=G.L.length)return win();
+  const prev=G.rows[G.step-1],target=G.L[G.step][0];const extra=[...target];for(const c of prev)extra.splice(extra.indexOf(c),1);
+  G.tiles=shuffle([...prev].map(c=>({c,nw:false}))).concat([{c:extra[0],nw:true}]);shuffle(G.tiles);
+  G.sel=[];G.hintPos=0;render(true);
+}
+function render(newRow){
+  const b=bsize();$("pyr").style.setProperty("--b",b+"px");
+  const stars=Math.max(1,3-G.hints*.5);$("g-stars").textContent="★".repeat(Math.floor(stars))+(stars%1?"½":"");
+  $("pyr").innerHTML=G.L.map((row,i)=>{const len=row[0].length;
+    if(i<G.step)return `<div class="fl done ${newRow&&i===G.step-1&&i>0?"new":""}">${[...G.rows[i]].map(c=>`<i>${c}</i>`).join("")}</div>`;
+    if(i===G.step){const typed=G.sel.map(k=>G.tiles[k].c);const tgt=G.L[i][0];return `<div class="fl cur" id="cur">${Array.from({length:len},(_,j)=>j<G.hintPos&&typed.length<=j?`<i class="h">${tgt[j]}</i>`:j<typed.length?`<i class="f">${typed[j]}</i>`:"<i></i>").join("")}</div>`}
+    return `<div class="fl todo">${"<i></i>".repeat(len)}</div>`}).join("");
+  {const nw=G.tiles.find(t=>t.nw);$("rule").innerHTML=(G.step>0&&nw&&G.step<G.L.length)?`${disp(G.rows[G.step-1]).toUpperCase()} <small>+</small> <b>${nw.c.toUpperCase()}</b> <small>= ?</small>`:"";}
+  $("tiles").innerHTML=G.tiles.map((t,k)=>`<button class="tile ${t.nw?"nw":""} ${G.sel.includes(k)?"used":""}" data-k="${k}" aria-label="Letra ${t.c}">${t.c}</button>`).join("");
+  $("tiles").querySelectorAll(".tile").forEach(b=>b.onclick=()=>tap(+b.dataset.k));
+}
+function tap(k){if(G.sel.includes(k))return;G.sel.push(k);sfx.tap(G.sel.length);render();if(G.sel.length===G.tiles.length)check()}
+function check(){
+  const w=G.sel.map(k=>G.tiles[k].c).join("");const ok=G.L[G.step];
+  if(ok.includes(w)){G.rows[G.step]=w;sfx.floor(G.step);msg(`¡${disp(w).toUpperCase()}!`);G.step++;setTimeout(newFloor,350)}
+  else{sfx.bad();msg(sorted(w)===sorted(ok[0])?"Esa no está en el diccionario":"Prueba otro orden");const c=$("cur");if(c){c.classList.remove("bad");void c.offsetWidth;c.classList.add("bad")}setTimeout(()=>{G.sel=[];render()},450)}
+}
+let mt=null;function msg(t){$("msg").textContent=t;clearTimeout(mt);mt=setTimeout(()=>$("msg").textContent="",1600)}
+function win(){
+  const st=Math.max(1,3-G.hints*.5),full=Math.floor(st);sfx.win();
+  if(G.daily){S.daily[dayKey()]=st}else{S.stars[G.i]=Math.max(S.stars[G.i]||0,st);if(S.level<=G.i)S.level=G.i+1}save();
+  $("win-stars").innerHTML="★".repeat(full)+(st%1?"<span>½</span>":"")+`<span class="off">${"★".repeat(3-Math.ceil(st))}</span>`;
+  $("win-p").innerHTML=`Has subido ${G.L.length} pisos: de <b>${disp(G.rows[0]).toUpperCase()}</b> a <b>${disp(G.rows[G.rows.length-1]).toUpperCase()}</b>.`;
+  $("next").textContent=G.daily?"Ir a los niveles":"Siguiente nivel";$("win").classList.add("on");
+}
+$("next").onclick=()=>{$("win").classList.remove("on");if(G.daily)return start(Math.min(S.level,LV.length-1));start((G.i+1)%LV.length)};
+$("del").onclick=()=>{if(G&&G.sel.length){G.sel.pop();render()}};
+$("mix").onclick=()=>{if(!G)return;G.sel=[];shuffle(G.tiles);render()};
+$("hint").onclick=()=>{if(!G||G.step>=G.L.length)return;const tgt=G.L[G.step][0];if(G.hintPos>=tgt.length-1){msg("¡Ya casi la tienes!");return}
+  G.hints++;G.hintPos++;
+  // coloca las letras de la pista como ya tocadas
+  G.sel=[];const used=[];for(let j=0;j<G.hintPos;j++){const k=G.tiles.findIndex((t,x)=>t.c===tgt[j]&&!used.includes(x));used.push(k)}G.sel=used;note(880,0,.2);render()};
+window.addEventListener("keydown",e=>{if(!G||!$("game").classList.contains("on"))return;if(e.key==="Backspace"){$("del").onclick();return}
+  const c=norm(e.key);if(c.length!==1)return;const k=G.tiles.findIndex((t,x)=>t.c===c&&!G.sel.includes(x));if(k>=0)tap(k)});
+window.addEventListener("resize",()=>{if(G&&$("game").classList.contains("on"))render()});
+
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));if(id==="home")home();if(id==="levels")levels()}
+function total(){const t=Object.values(S.stars).reduce((a,b)=>a+b,0);return Math.floor(t)+(t%1?"½":"")}
+function home(){$("play").textContent=S.level?`Seguir · Nivel ${Math.min(S.level,LV.length-1)+1}`:"Jugar";$("snd").textContent="Sonido: "+(S.sound?"sí":"no");
+  $("home-sub").textContent=`★ ${total()} estrellas · ${Math.min(S.level,LV.length)} de ${LV.length} niveles`;$("daily-btn").textContent=S.daily[dayKey()]?"Del día ✓":"Del día"}
+function levels(){$("lv-stars").textContent="★ "+total();$("lv-grid").innerHTML=LV.map((_,i)=>{const s=S.stars[i];return `<button class="T ${i===S.level?"cur":""}" ${i>S.level?"disabled":""} data-i="${i}">${i+1}<small>${s?"★".repeat(Math.floor(s))+(s%1?"½":""):""}</small></button>`}).join("");
+  $("lv-grid").querySelectorAll("button").forEach(b=>b.onclick=()=>start(+b.dataset.i))}
+$("play").onclick=()=>{start(Math.min(S.level,LV.length-1));if(!S.helped){$("help").classList.add("on");S.helped=true;save()}};
+$("lv-btn").onclick=()=>show("levels");
+$("daily-btn").onclick=()=>start(dayIndex(),true);
+$("help-btn").onclick=()=>$("help").classList.add("on");
+$("help-ok").onclick=()=>$("help").classList.remove("on");
+$("snd").onclick=()=>{S.sound=!S.sound;save();home()};
+document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>{$("win").classList.remove("on");show("home")});
+home();window.__G=()=>G;
+}
+</script>
+</body>
+</html>
