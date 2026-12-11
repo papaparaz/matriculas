@@ -131,13 +131,22 @@ const save=()=>{try{localStorage.setItem("pyramid.en.v1",JSON.stringify(S))}catc
 let AC=null;function note(f,t=0,d=.2,v=.15,type="triangle"){if(!S.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;const s=AC.currentTime+t;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.01);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g).connect(AC.destination);o.start(s);o.stop(s+d+.05)}catch(e){}}
 const SC=[392,440,523.25,587.33,659.25,783.99,880,1046.5,1174.7];
 const sfx={tap:i=>note(SC[Math.min(i,8)],0,.14,.12),floor:n=>{for(let i=0;i<=n;i++)note(SC[i],i*.06,.25)},bad:()=>{note(170,0,.2,.08,"sawtooth")},win:()=>[0,2,4,7,8].forEach((k,i)=>note(SC[k],i*.12,.45,.16))};
+/* iPhone: que suene aunque el interruptor de silencio esté puesto y desbloquear el audio con el primer toque */
+try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
+let unlocked=false;function unlockAudio(){if(unlocked)return;unlocked=true;try{const a=new Audio("data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==");a.setAttribute("playsinline","");a.volume=0.01;a.play().catch(()=>{})}catch(e){}
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state!=="running")AC.resume();const bf=AC.createBuffer(1,1,22050),s=AC.createBufferSource();s.buffer=bf;s.connect(AC.destination);s.start(0)}catch(e){}}
+["pointerdown","touchend","click","keydown"].forEach(ev=>window.addEventListener(ev,unlockAudio,{capture:true,passive:true}));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&AC&&AC.state!=="running")AC.resume().catch(()=>{})});
+
 
 let G=null;
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function dayIndex(){const d=new Date();const k=d.getFullYear()*372+d.getMonth()*31+d.getDate();return (k*7919)%LV.length}
 function dayKey(){const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`}
+function makeOrder(){const o=[];for(let b=0;b<LV.length;b+=10){const g=[];for(let k=b;k<Math.min(b+10,LV.length);k++)g.push(k);for(let k=g.length-1;k>0;k--){const r=Math.floor(Math.random()*(k+1));[g[k],g[r]]=[g[r],g[k]]}o.push(...g)}return o}
+function ord(i){if(!Array.isArray(S.order)||S.order.length!==LV.length){S.order=makeOrder();save()}return S.order[i]}
 function start(i,daily){
-  const L=LV[i];G={i,daily,L,rows:[L[0][0]],step:1,hints:0,hintPos:0,sel:[],tiles:[]};
+  const L=daily?LV[i]:LV[ord(i)];G={i,daily,L,rows:[L[0][0]],step:1,hints:0,hintPos:0,sel:[],tiles:[]};
   $("g-title").textContent=daily?"Daily pyramid":`Level ${i+1}`;show("game");newFloor();
 }
 function bsize(){const n=G.L[G.L.length-1][0].length;const w=Math.min(document.getElementById("app").clientWidth-28,452);return Math.min(44,Math.floor((w-(n-1)*3)/n))}
@@ -172,7 +181,7 @@ function win(){
   $("win-p").innerHTML=`You built ${G.L.length} floors: from <b>${disp(G.rows[0]).toUpperCase()}</b> to <b>${disp(G.rows[G.rows.length-1]).toUpperCase()}</b>.`;
   $("next").textContent=G.daily?"Go to levels":"Next level";$("win").classList.add("on");
 }
-$("next").onclick=()=>{$("win").classList.remove("on");if(G.daily)return start(Math.min(S.level,LV.length-1));start((G.i+1)%LV.length)};
+$("next").onclick=()=>{$("win").classList.remove("on");if(G.daily)return start(Math.min(S.level,LV.length-1));{if(G.i+1>=LV.length){S.order=makeOrder();save()}start((G.i+1)%LV.length)}};
 $("del").onclick=()=>{if(G&&G.sel.length){G.sel.pop();render()}};
 $("mix").onclick=()=>{if(!G)return;G.sel=[];shuffle(G.tiles);render()};
 $("hint").onclick=()=>{if(!G||G.step>=G.L.length)return;const tgt=G.L[G.step][0];if(G.hintPos>=tgt.length-1){msg("You almost have it!");return}
