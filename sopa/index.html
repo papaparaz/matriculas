@@ -205,6 +205,23 @@ function plateSVG(b1,b2,steam){return `<defs><radialGradient id="g${b1.slice(1)}
 ${steam?`<g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".35"><path d="M160 60 q-14 -22 0 -40"><animate attributeName="opacity" values=".1;.5;.1" dur="3s" repeatCount="indefinite"/></path><path d="M230 64 q-14 -22 0 -40"><animate attributeName="opacity" values=".4;.1;.4" dur="3.4s" repeatCount="indefinite"/></path></g>`:""}`}
 function smallBowl(svg,b1,b2,letters){svg.innerHTML=`<ellipse cx="150" cy="150" rx="140" ry="34" fill="rgba(60,20,0,.25)"/><path d="M14 92 h272 q-10 86 -136 86 q-126 0 -136 -86z" fill="#fff"/><path d="M14 92 h272" stroke="#d9dce8" stroke-width="6"/><ellipse cx="150" cy="92" rx="136" ry="30" fill="#eef0f7"/><ellipse cx="150" cy="94" rx="122" ry="24" fill="${b1}"/><g font-family="Baloo 2" font-weight="800" font-size="30" fill="#fff1cf" stroke="#c08a3e" stroke-width="2" paint-order="stroke" text-anchor="middle">${letters.split("").map((c,i)=>`<text x="${70+i*32}" y="${102+(i%2?-8:6)}" transform="rotate(${(i%3-1)*12} ${70+i*32} 96)">${c}</text>`).join("")}</g><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"><path d="M120 50 q-10 -16 0 -30"/><path d="M175 54 q-10 -16 0 -30"/></g><path d="M240 30 l40 70" stroke="#c9cfe6" stroke-width="10" stroke-linecap="round"/>`}
 
+function homeBowl(svg,b1,b2){
+  // letras de pasta sueltas, como en una sopa de verdad: mayúsculas, giradas, de distintos tamaños, flotando
+  const deck=shuffle("SOPADELTRMNCBGUI".split(""));const pts=[];const cx=150,cy=92,rx=106,ry=14;
+  for(let tries=0;pts.length<9&&tries<600;tries++){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random());const x=cx+rx*r*Math.cos(a),y=cy+ry*r*Math.sin(a);
+    if(x>222&&y<100)continue; if(pts.some(p=>Math.hypot((p[0]-x)/1.7,p[1]-y)<16))continue; pts.push([x,y])}
+  pts.sort((a,b)=>a[1]-b[1]);
+  const letters=pts.map((p,i)=>{const c=deck[i%deck.length];const depth=(p[1]-(cy-ry))/(2*ry);const fs=16+depth*8;const rot=Math.round((Math.random()-.5)*44);const d=(2.4+Math.random()*1.6).toFixed(2);const dy=(1.2+Math.random()*1.4).toFixed(1);
+    return `<g transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><g><animateTransform attributeName="transform" type="translate" values="0 0;0 -${dy};0 0" dur="${d}s" repeatCount="indefinite"/><ellipse cx="0" cy="3" rx="${(fs*.42).toFixed(1)}" ry="${(fs*.12).toFixed(1)}" fill="${b2}" opacity=".55"/><text transform="rotate(${rot})" y="${(fs*.34).toFixed(1)}" font-size="${fs.toFixed(1)}">${c}</text></g></g>`}).join("");
+  const bits=Array.from({length:7},()=>{const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*.95;const x=cx+rx*r*Math.cos(a),y=cy+ry*r*Math.sin(a);
+    return Math.random()<.5?`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#7cb342" opacity=".85"/>`:`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="none" stroke="#fff1cf" stroke-width="2" opacity=".9"/>`}).join("");
+  svg.innerHTML=`<defs><radialGradient id="hb-broth" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="${b1}" stop-opacity="0"/></radialGradient></defs>
+  <ellipse cx="150" cy="150" rx="140" ry="34" fill="rgba(60,20,0,.25)"/><path d="M14 92 h272 q-10 86 -136 86 q-126 0 -136 -86z" fill="#fff"/><path d="M14 92 h272" stroke="#d9dce8" stroke-width="6"/><ellipse cx="150" cy="92" rx="136" ry="30" fill="#eef0f7"/>
+  <ellipse cx="150" cy="94" rx="122" ry="24" fill="${b1}"/><ellipse cx="150" cy="94" rx="122" ry="24" fill="url(#hb-broth)"/>${bits}
+  <g font-family="Baloo 2, Arial Rounded MT Bold, sans-serif" font-weight="800" fill="#fff1cf" stroke="#c08a3e" stroke-width="2" paint-order="stroke" text-anchor="middle">${letters}</g>
+  <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"><path d="M120 50 q-10 -16 0 -30"><animate attributeName="opacity" values=".2;.8;.2" dur="3s" repeatCount="indefinite"/></path><path d="M175 54 q-10 -16 0 -30"><animate attributeName="opacity" values=".8;.2;.8" dur="3s" repeatCount="indefinite"/></path></g>
+  <path d="M240 30 l40 70" stroke="#c9cfe6" stroke-width="10" stroke-linecap="round"/>`}
+
 /* ---------- Partida ---------- */
 let G=null;
 const bowl=$("bowl"),plate=bowl.querySelector("svg.plate"),trail=$("trail");
@@ -313,7 +330,7 @@ function hideHand(){const h=$("hand");if(h.style.display==="block"){h.style.disp
 
 /* ---------- Pantallas ---------- */
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));if(id==="home")renderHome();if(id==="menu")renderMenu()}
-function renderHome(){const i=Math.min(S.level,LV.length-1);smallBowl($("home-bowl"),dishOf(i).b1,dishOf(i).b2,"sopas");
+function renderHome(){const i=Math.min(S.level,LV.length-1);homeBowl($("home-bowl"),dishOf(i).b1,dishOf(i).b2);
   $("play").textContent=S.level?`Seguir · Plato ${i+1}`:"Jugar";$("home-sub").textContent=`${dishOf(i).name} · ${S.coins} monedas`;
   $("sound-btn").textContent="Sonido: "+(S.sound?"sí":"no")}
 function renderMenu(){$("dishes").innerHTML=DISHES.map((d,di)=>{const from=di*PER;if(from>=LV.length)return"";
