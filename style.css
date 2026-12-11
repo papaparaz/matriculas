@@ -357,3 +357,8 @@ body.type-parking.mode-game #lot { display: block; }
   12% { opacity: 1; }
   to { transform: translate(-50%, 0) scale(1); }
 }
+
+/* Señal de STOP (terminar partida) arriba a la derecha */
+.stop-btn { width: 44px; height: 44px; padding: 0; border: 0; background: transparent; flex: none; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+.stop-btn svg { width: 100%; height: 100%; display: block; }
+.stop-btn:active { transform: scale(.92); }

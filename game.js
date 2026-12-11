@@ -1019,7 +1019,9 @@ function renderMap() {
 function renderFree() {
   const mode = MODES[save.settings.freeMode] ? save.settings.freeMode : "words";
   $("free-modes").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
-  $("free-mode-desc").textContent = MODES[mode].desc + ".";
+  const relax = !!save.settings.relax;
+  $("free-time").querySelectorAll("button").forEach((b) => b.classList.toggle("on", (b.dataset.relax === "1") === relax));
+  $("free-mode-desc").textContent = MODES[mode].desc + "." + (relax ? " Sin reloj: juega tranquilo y pulsa STOP cuando quieras terminar (no cuenta para récords)." : "");
   const box = $("free-list");
   box.innerHTML = "";
   WORLDS.forEach((w, wi) => {
@@ -1028,8 +1030,8 @@ function renderFree() {
     b.className = "btn free-item" + (ok ? "" : " locked");
     b.disabled = !ok;
     const best = save.free[freeKey(mode, wi)] || 0;
-    const time = w.time + (mode === "parking" ? PARKING_EXTRA_TIME : 0);
-    b.innerHTML = `<div class="fi-main"><b>${ok ? "" : "🔒 "}${w.level}</b><span>${w.name} · ${w.min === w.max ? w.min : w.min + "–" + w.max} palabras por matrícula · ${time} s</span></div>
+    const time = relax ? "sin tiempo" : w.time + (mode === "parking" ? PARKING_EXTRA_TIME : 0) + " s";
+    b.innerHTML = `<div class="fi-main"><b>${ok ? "" : "🔒 "}${w.level}</b><span>${w.name} · ${w.min === w.max ? w.min : w.min + "–" + w.max} palabras por matrícula · ${time}</span></div>
       <div class="fi-best">${best ? "Récord<br><b>" + best + "</b>" : ""}</div>`;
     b.addEventListener("click", () => { sfx.key(); startFree(wi); });
     box.appendChild(b);
@@ -1042,6 +1044,14 @@ $("free-modes").addEventListener("click", (e) => {
   if (!b) return;
   sfx.key();
   save.settings.freeMode = b.dataset.mode; persist();
+  renderFree();
+});
+
+$("free-time").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  sfx.key();
+  save.settings.relax = b.dataset.relax === "1"; persist();
   renderFree();
 });
 
@@ -1108,7 +1118,8 @@ function startStage(w, s, replay) {
   startGame({ origin: "stage", world: w, stage: s, type: STAGE_MODES[s], replay });
 }
 function startFree(w, replay) {
-  startGame({ origin: "free", world: w, type: replay ? game.type : save.settings.freeMode, replay });
+  startGame({ origin: "free", world: w, type: replay ? game.type : save.settings.freeMode, replay,
+    relax: replay ? game.relax : !!save.settings.relax });
 }
 
 /* ---------- Estadísticas anónimas (GoatCounter: sin cookies ni datos personales) ---------- */
@@ -1147,6 +1158,8 @@ function startGame(cfg) {
   });
   $("results").classList.remove("active");
   $("pause").classList.remove("active");
+  $("stop").classList.remove("active");
+  $("skip-btn").querySelector("small").textContent = cfg.relax ? "" : `−${SKIP_PENALTY} s`;
   show("game");
   try { menuTrack.currentTime = 0; } catch (e) { }
   scene.setTheme(W.theme);
@@ -1252,8 +1265,8 @@ function currentStars() {
 function updateHud() {
   $("hud-score").textContent = game.score;
   const t = Math.ceil(game.timeLeft);
-  $("hud-time").textContent = t + " s";
-  $("timebar").style.transform = `scaleX(${Math.max(0, game.timeLeft / game.timeTotal)})`;
+  $("hud-time").textContent = game.relax ? "sin tiempo" : t + " s";
+  $("timebar").style.transform = `scaleX(${game.relax ? 1 : Math.max(0, game.timeLeft / game.timeTotal)})`;
   $("timebar").parentElement.classList.toggle("warn", game.timeLeft <= 10);
   const { n, total } = progress();
   const label = game.type === "words" ? `<b>${n}</b> ${n === 1 ? "palabra" : "palabras"}`
@@ -1264,7 +1277,7 @@ function updateHud() {
 }
 
 function tickGame(dt) {
-  if (!game || !game.running || game.paused || game.intro) return;
+  if (!game || !game.running || game.paused || game.intro || game.relax) return;
   game.timeLeft -= dt;
   const t = Math.ceil(game.timeLeft);
   if (t <= 5 && t > 0 && t !== game.lastTick) { game.lastTick = t; sfx.tick(); }
@@ -1448,8 +1461,10 @@ $("skip-btn").addEventListener("click", () => {
   if (!game || !game.running || game.paused || game.busy || game.type !== "overtake") return;
   cancelVoice();
   curPlate().skipped = true;
-  game.timeLeft = Math.max(0.5, game.timeLeft - SKIP_PENALTY);
-  floater(`−${SKIP_PENALTY} s`, "coche saltado");
+  if (!game.relax) {
+    game.timeLeft = Math.max(0.5, game.timeLeft - SKIP_PENALTY);
+    floater(`−${SKIP_PENALTY} s`, "coche saltado");
+  }
   setMsg("Saltado. Siguiente coche…", "");
   sfx.bad();
   nextCar(true);
@@ -1925,9 +1940,19 @@ function togglePause(force) {
   if (!game || !game.running) return;
   game.paused = force !== undefined ? force : !game.paused;
   if (game.paused) cancelVoice();
-  $("pause").classList.toggle("active", game.paused);
+  $("pause").classList.toggle("active", game.paused && !$("stop").classList.contains("active"));
+  if (!game.paused) $("stop").classList.remove("active");
   musicUpdate();
 }
+// Señal de STOP: pausa y pregunta si terminar (ver soluciones) o salir al menú.
+function openStop() {
+  if (!game || !game.running) return;
+  $("pause").classList.remove("active");
+  $("stop").classList.add("active");
+  togglePause(true);
+}
+$("stop-btn").addEventListener("click", () => { sfx.key(); openStop(); });
+$("stop-cancel").addEventListener("click", () => togglePause(false));
 function backToMenu() { show(game && game.origin === "stage" ? "map" : "free"); }
 $("pause-btn").addEventListener("click", () => togglePause(true));
 $("resume-btn").addEventListener("click", () => togglePause(false));
@@ -1936,6 +1961,7 @@ $("quit-btn").addEventListener("click", () => {
   game.running = false;
   cancelVoice();
   $("pause").classList.remove("active");
+  $("stop").classList.remove("active");
   backToMenu();
 });
 window.onAppPause = () => { if (current === "game") togglePause(true); };
@@ -1971,7 +1997,7 @@ function endGame(allFound) {
       unlockMsg = `🔓 Pantalla ${game.stage + 2} desbloqueada (${MODES[STAGE_MODES[game.stage + 1]].name})`;
     else if (!wasCleared && worldCleared(game.world))
       unlockMsg = "🏆 ¡Has completado todas las rutas!";
-  } else {
+  } else if (!game.relax) {
     const k = freeKey(game.type, game.world);
     const prev = save.free[k] || 0;
     record = game.score > prev && prev > 0;
@@ -2178,6 +2204,7 @@ $("res-next").addEventListener("click", () => {
 
 window.handleBack = function () {
   if ($("confirm").classList.contains("active")) { $("confirm").classList.remove("active"); return true; }
+  if ($("stop").classList.contains("active")) { togglePause(false); return true; }
   if ($("results").classList.contains("active")) { $("res-map").click(); return true; }
   if (current === "game") {
     if (game && game.running) togglePause();
