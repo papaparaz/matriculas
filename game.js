@@ -891,7 +891,7 @@ const $ = (id) => document.getElementById(id);
 const stageEl = $("stage");
 const scene = new Scene($("scene"));
 let current = "home";
-const SCREENS = ["home", "map", "free", "dict", "help", "settings", "game"];
+const SCREENS = ["home", "map", "free", "dict", "help", "settings", "game", "duo"];
 
 // Tamaño del coche y perspectiva de la carretera: el carril se calcula para que el coche quepa entero
 // dentro de él (antes el coche era más ancho que la carretera y se salía por un lado).
@@ -1166,6 +1166,79 @@ function shareDaily(day) {
   else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => floater("Copiado", "pégalo donde quieras"));
 }
 
+/* ---------- Dos jugadores ---------- */
+// Reto por enlace: la matrícula y la puntuación van en el propio enlace (no hace falta servidor).
+// Por turnos: una matrícula, cada jugador dice una palabra; pierde quien se queda en blanco o repite.
+const TURN_TIME = 15;
+const SITE_URL = "https://papaparaz.github.io/matriculas/";
+const duoName = (i) => ((save.settings["name" + (i + 1)] || "").trim() || "Jugador " + (i + 1));
+function duoPlate() {
+  const pool = POOLS[1];
+  return { combo: comboFromIndex(pool[Math.floor(Math.random() * pool.length)]), digits: randomDigits(Math.random) };
+}
+function startDuel(plate, rival) {
+  track("duelo-enlace", rival ? "Reto aceptado" : "Reto creado");
+  startGame({ origin: "duel", world: 1, type: "words", rival, replay: [plate] });
+}
+function startTurns() {
+  track("duelo-turnos", "Duelo por turnos");
+  startGame({ origin: "turns", world: 1, type: "words", turn: 0, names: [duoName(0), duoName(1)], replay: [duoPlate()] });
+}
+function shareDuel() {
+  const p = game.plates[0], me = duoName(0), r = game.rival;
+  const q = new URLSearchParams({ c: p.combo, d: p.digits, p: game.score, n: game.found.length, de: me });
+  const url = SITE_URL + "?" + q.toString();
+  let text = `🚗 ${p.digits} ${p.combo}\n${me}: ${game.score} puntos (${game.found.length} ${game.found.length === 1 ? "palabra" : "palabras"}).`;
+  if (r) text += ` ${r.name}: ${r.score} puntos.` + (game.score > r.score ? " ¡Te he ganado!" : game.score < r.score ? " Me has ganado... ¡la revancha!" : " ¡Empate!");
+  else text += " ¿Me ganas con la misma matrícula?";
+  if (navigator.share) navigator.share({ text, url }).catch(() => { });
+  else if (navigator.clipboard) navigator.clipboard.writeText(text + "\n" + url).then(() => floater("Copiado", "pégalo donde quieras"));
+}
+function nextTurn() {
+  game.turn = 1 - game.turn;
+  game.timeLeft = game.timeTotal; game.lastTick = 0;
+  renderTurn();
+}
+function renderTurn() {
+  const t = game.turn;
+  $("hud-title").innerHTML = `<span class="turn-badge p${t + 1}">Turno de ${escapeHtml(game.names[t])}</span>`;
+}
+function escapeHtml(x) { return String(x).replace(/[&<>"']/g, (ch) => "&#" + ch.charCodeAt(0) + ";"); }
+// Pantalla «Dos jugadores»
+$("duo-secs").textContent = TURN_TIME;
+for (const i of [0, 1]) {
+  const inp = $("duo-n" + (i + 1));
+  inp.value = save.settings["name" + (i + 1)] || "";
+  inp.addEventListener("change", () => { save.settings["name" + (i + 1)] = inp.value.trim(); persist(); });
+}
+$("duo-link").addEventListener("click", () => { sfx.key(); startDuel(duoPlate(), null); });
+$("duo-turns").addEventListener("click", () => { sfx.key(); startTurns(); });
+// Reto recibido: ?c=PRT&d=1234&p=85&n=7&de=Ana
+let incomingDuel = null;
+(function readDuelLink() {
+  try {
+    const q = new URLSearchParams(location.search), c = (q.get("c") || "").toUpperCase();
+    if (c.length !== 3 || ![...c].every((ch) => ch in LETTER_INDEX)) return;
+    incomingDuel = {
+      plate: { combo: c, digits: /^\d{4}$/.test(q.get("d")) ? q.get("d") : "0000" },
+      rival: { name: (q.get("de") || "Tu amigo").slice(0, 14), score: parseInt(q.get("p"), 10) || 0, n: parseInt(q.get("n"), 10) || 0 },
+    };
+    history.replaceState(null, "", location.pathname);
+  } catch (e) { }
+})();
+function showIncomingDuel() {
+  if (!incomingDuel) return;
+  const { plate, rival } = incomingDuel;
+  $("duel-in-text").innerHTML = `<b>${escapeHtml(rival.name)}</b> te reta con esta matrícula:<br>${miniPlate(plate)}` +
+    `Ha sacado <b>${rival.score} puntos</b> (${rival.n} ${rival.n === 1 ? "palabra" : "palabras"}).<br>¿Le ganas?`;
+  $("duel-in").classList.add("active");
+}
+$("duel-in-no").addEventListener("click", () => $("duel-in").classList.remove("active"));
+$("duel-in-go").addEventListener("click", () => {
+  $("duel-in").classList.remove("active");
+  startDuel(incomingDuel.plate, incomingDuel.rival);
+});
+
 function startGame(cfg) {
   const W = WORLDS[cfg.world];
   track(`partida/${cfg.type}`, `Partida empezada: ${MODES[cfg.type].name}`);
@@ -1176,7 +1249,7 @@ function startGame(cfg) {
     const more = pickCombos(cfg.world, cfg.stage, nFirst - first.length, first.map((p) => comboIndex(p.combo)));
     first = first.concat(more.map((combo) => ({ combo })));
   }
-  const time = W.time + (cfg.type === "parking" ? PARKING_EXTRA_TIME : 0);
+  const time = cfg.origin === "turns" ? TURN_TIME : W.time + (cfg.type === "parking" ? PARKING_EXTRA_TIME : 0);
   game = Object.assign(cfg, {
     plates: first.map((p) => newPlate(p.combo, p.digits)),
     queue: replay.slice(nFirst),   // al repetir «Adelantar», los coches siguientes son los mismos
@@ -1205,7 +1278,8 @@ function startGame(cfg) {
 
   $("hud-title").innerHTML = `<span class="mode-badge m-${game.type}">${MODES[game.type].ico} ${MODES[game.type].name}</span> ` +
     (game.type === "words" ? `<span class="no-overtake" title="Prohibido adelantar">${NO_OVERTAKE_SVG}</span> ` : "") +
-    (cfg.origin === "stage" ? `${W.name} · ${cfg.stage + 1}/${STAGES_PER_WORLD}` : cfg.origin === "daily" ? "Matrícula del día" : `Libre · ${W.level}`);
+    (cfg.origin === "stage" ? `${W.name} · ${cfg.stage + 1}/${STAGES_PER_WORLD}` : cfg.origin === "daily" ? "Matrícula del día" : cfg.origin === "duel" ? (cfg.rival ? "Reto de " + escapeHtml(cfg.rival.name) : "Reto a un amigo") : `Libre · ${W.level}`);
+  if (cfg.origin === "turns") renderTurn();
   $("found-list").innerHTML = "";
   $("skip-btn").style.display = game.type === "overtake" ? "" : "none";
   updatePlateInfo();
@@ -1216,6 +1290,7 @@ function startGame(cfg) {
   // En «Adelantar», un ejemplo para que se entienda a la primera.
   if (game.type === "overtake") $("msg").insertAdjacentHTML("beforeend",
     `<span class="msg-ex">Ejemplo con <b>P R T</b>: <b>P</b>a<b>RT</b>e, <b>P</b>e<b>R</b>i<b>T</b>o, de<b>P</b>o<b>RT</b>e</span>`);
+  if (cfg.origin === "turns") setMsg(`Por turnos: una palabra cada uno con estas tres consonantes, en este orden. Pierde quien tarde más de ${TURN_TIME} s o repita.`, "info");
   updateHud();
   renderInput();
   // (La tarjeta «Cómo se juega» está desactivada: Pepe prefiere solo el aviso resumido.)
@@ -1643,6 +1718,12 @@ function submitWord() {
   if (game.type === "parking" && p.word) return rejectWord("Este coche ya está resuelto: toca otro");
   if (w.length < 3) return rejectWord("Demasiado corta");
   if (!matchPositions(w, c)) return rejectWord(`Tiene que llevar ${c[0]}, ${c[1]} y ${c[2]} en ese orden`);
+  if (game.foundSet.has(w) && game.origin === "turns") {
+    game.loseWhy = `repitió ${w.toUpperCase()}`;
+    rejectWord(`¡${w.toUpperCase()} ya estaba dicha!`);
+    endGame();
+    return false;
+  }
   if (game.foundSet.has(w)) return rejectWord(game.type === "words" ? "¡Esa ya la tienes!" : "Esa ya la has usado");
   if (!p.solSet.has(w)) {
     const i = WORD_INDEX.get(w);
@@ -1665,7 +1746,7 @@ function submitWord() {
 
   const disp = DISPS[idx].split("/")[0];
   const chip = document.createElement("span");
-  chip.className = "word-chip" + (proper ? " proper" : "") + (rel ? " related" : "");
+  chip.className = "word-chip" + (proper ? " proper" : "") + (rel ? " related" : "") + (game.origin === "turns" ? " p" + (game.turn + 1) : "");
   chip.innerHTML = `${disp}<small>+${pts}</small>`;
   $("found-list").prepend(chip);
 
@@ -1685,7 +1766,11 @@ function submitWord() {
   renderInput();
   updateHud();
 
-  if (game.type === "words") {
+  if (game.origin === "turns") {
+    const commonFound = game.found.filter((f) => !isProper(f.idx)).length;
+    if (p.common && commonFound === p.common) setTimeout(() => game && game.running && endGame(true), 600);
+    else nextTurn();
+  } else if (game.type === "words") {
     // Se acaba antes de tiempo al encontrar todas las palabras del diccionario (los nombres propios son un extra).
     const commonFound = game.found.filter((f) => !isProper(f.idx)).length;
     if (p.common && commonFound === p.common) setTimeout(() => game && game.running && endGame(true), 600);
@@ -1989,7 +2074,10 @@ function openStop() {
 }
 $("stop-btn").addEventListener("click", () => { sfx.key(); openStop(); });
 $("stop-cancel").addEventListener("click", () => togglePause(false));
-function backToMenu() { show(game && game.origin === "stage" ? "map" : game && game.origin === "daily" ? "home" : "free"); }
+function backToMenu() {
+  const o = game && game.origin;
+  show(o === "stage" ? "map" : o === "daily" ? "home" : o === "duel" || o === "turns" ? "duo" : "free");
+}
 $("pause-btn").addEventListener("click", () => togglePause(true));
 $("resume-btn").addEventListener("click", () => togglePause(false));
 $("giveup-btn").addEventListener("click", () => { togglePause(false); endGame(); });
@@ -2036,6 +2124,10 @@ function endGame(allFound) {
   } else if (game.origin === "daily") {
     save.daily = save.daily || {};
     if (!save.daily[game.day]) { save.daily[game.day] = { score: game.score, n: game.found.length }; persist(); }
+  } else if (game.origin === "turns") {
+    if (!allFound) { game.loser = game.turn; game.loseWhy = game.loseWhy || "se quedó en blanco"; }
+  } else if (game.origin === "duel") {
+    // nada que guardar: el resultado va en el enlace
   } else if (!game.relax) {
     const k = freeKey(game.type, game.world);
     const prev = save.free[k] || 0;
@@ -2089,6 +2181,18 @@ function showResults({ stars, record, unlockMsg, allFound }) {
     const need = total ? Math.min(thr, total) : thr;
     sub += ` · Necesitas ${need} para pasar`;
   }
+  if (g.origin === "duel" && g.rival) {
+    const r = g.rival;
+    sub = (g.score > r.score ? "¡Ganas! " : g.score < r.score ? "Gana " + r.name + ". " : "¡Empate! ") +
+      `${r.name}: ${r.score} puntos · tú: ${g.score} · ` + sub;
+  }
+  if (g.origin === "turns") {
+    const counts = [0, 1].map((i) => g.found.filter((_, k) => k % 2 === i).length);
+    sub = (g.loser === undefined ? "¡Empate! Habéis dicho todas las palabras posibles."
+      : `¡Gana ${g.names[1 - g.loser]}! ${g.names[g.loser]} ${g.loseWhy}.`) +
+      ` · ${g.names[0]}: ${counts[0]} · ${g.names[1]}: ${counts[1]} palabras`;
+    $("res-score").parentElement.style.display = "none";
+  } else $("res-score").parentElement.style.display = "";
   $("res-sub").textContent = sub;
   $("res-unlock").textContent = unlockMsg;
 
@@ -2097,10 +2201,12 @@ function showResults({ stars, record, unlockMsg, allFound }) {
   if (g.type === "words") renderSolutions(SOL_PAGE);
   else renderPlateSolutions();
 
-  $("res-share").style.display = g.origin === "daily" ? "" : "none";
-  $("res-retry").style.display = g.origin === "daily" ? "none" : "";
+  $("res-share").style.display = g.origin === "daily" || g.origin === "duel" ? "" : "none";
+  $("res-share").textContent = g.origin === "duel" ? (g.rival ? "Responder" : "Retar") : "Compartir";
+  $("res-retry").style.display = g.origin === "daily" || g.origin === "duel" ? "none" : "";
+  $("res-retry").textContent = g.origin === "turns" ? "Revancha" : "Otra vez";
   const next = $("res-next");
-  if (g.origin === "daily") next.style.display = "none";
+  if (g.origin === "daily" || g.origin === "duel" || g.origin === "turns") next.style.display = "none";
   else if (g.origin === "free") { next.textContent = "Otra"; next.style.display = ""; }
   else {
     const nx = nextStage(g.world, g.stage);
@@ -2232,7 +2338,7 @@ $("res-map").addEventListener("click", () => {
   backToMenu();
 });
 // «Otra vez» repite la pantalla con letras nuevas (con las mismas sería repetir las palabras de memoria).
-$("res-share").addEventListener("click", () => shareDaily(game.day));
+$("res-share").addEventListener("click", () => game.origin === "duel" ? shareDuel() : shareDaily(game.day));
 $("daily-btn").addEventListener("click", () => {
   sfx.key();
   const day = todayKey();
@@ -2240,6 +2346,7 @@ $("daily-btn").addEventListener("click", () => {
   startDaily();
 });
 $("res-retry").addEventListener("click", () => {
+  if (game.origin === "turns") return startTurns();
   if (game.origin === "stage") startStage(game.world, game.stage); else startFree(game.world, []);
 });
 $("res-next").addEventListener("click", () => {
@@ -2505,4 +2612,5 @@ function loop(now) {
 
 show("home");
 $("loading").classList.add("gone");
+showIncomingDuel();
 requestAnimationFrame(loop);

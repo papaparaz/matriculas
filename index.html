@@ -36,6 +36,7 @@
       <div class="home-stars"><span class="star">★</span> <b id="home-stars">0</b> / <span id="home-stars-max">0</span></div>
       <button class="btn big primary" data-go="map">Jugar</button>
       <button class="btn big daily" id="daily-btn"></button>
+      <button class="btn big duo" data-go="duo">Dos jugadores</button>
       <div class="row">
         <button class="btn big" data-go="free">Partida libre</button>
         <button class="btn big" data-go="dict">Buscar palabras</button>
@@ -74,6 +75,25 @@
       </div>
       <p class="lead"><span id="free-mode-desc"></span> Matrículas al azar con la dificultad que elijas (solo las rutas que ya has desbloqueado).</p>
       <div id="free-list"></div>
+    </div>
+  </section>
+
+  <!-- DOS JUGADORES: reto por enlace y duelo por turnos en el mismo móvil -->
+  <section id="duo" class="screen panel">
+    <header class="bar">
+      <button class="icon-btn" data-back>‹</button>
+      <h2>Dos jugadores</h2>
+      <div class="bar-right"></div>
+    </header>
+    <div class="scroll">
+      <div class="duo-names">
+        <label>Jugador 1<input id="duo-n1" maxlength="14" placeholder="Jugador 1" autocomplete="off"></label>
+        <label>Jugador 2<input id="duo-n2" maxlength="14" placeholder="Jugador 2" autocomplete="off"></label>
+      </div>
+      <button class="btn free-item" id="duo-link"><span class="fi-main"><b>🔗 Reta a un amigo</b>
+        <span>Juega una matrícula y mándale un enlace: tu amigo jugará la misma y veréis quién saca más puntos.</span></span></button>
+      <button class="btn free-item" id="duo-turns"><span class="fi-main"><b>🔁 Por turnos en este móvil</b>
+        <span>Una matrícula para los dos. Decid palabras por turnos: pierde el que se quede en blanco (<span id="duo-secs"></span> segundos) o repita una palabra.</span></span></button>
     </div>
   </section>
 
@@ -226,6 +246,17 @@
         <button class="btn" id="res-retry">Otra vez</button>
         <button class="btn primary" id="res-share">Compartir</button>
         <button class="btn primary" id="res-next">Siguiente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reto recibido por enlace -->
+  <div id="duel-in" class="overlay">
+    <div class="card">
+      <p id="duel-in-text"></p>
+      <div class="row">
+        <button class="btn" id="duel-in-no">Ahora no</button>
+        <button class="btn primary" id="duel-in-go">¡Acepto!</button>
       </div>
     </div>
   </div>
