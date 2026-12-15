@@ -1155,13 +1155,45 @@ function renderDailyBtn() {
   const done = (save.daily || {})[todayKey()], streak = dailyStreak();
   $("daily-btn").innerHTML = `<b>Matrícula del día</b><small>${done ? `Hecha: ${done.score} puntos · toca para compartir` : "Nueva cada día · igual para todos"}${streak ? ` · 🔥 ${streak} ${streak === 1 ? "día" : "días"}` : ""}</small>`;
 }
+// Comparación con los demás jugadores del día: contadores anónimos (abacus) por tramos de palabras encontradas.
+const RANK_API = "https://abacus.jasoncameron.dev";
+const RANK_NS = "matriculas-reto";
+const RANK_BUCKETS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 13, 17, 23]; // límite inferior de cada tramo
+const rankBucket = (n) => { let b = 0; while (b + 1 < RANK_BUCKETS.length && n >= RANK_BUCKETS[b + 1]) b++; return b; };
+const rankKey = (day, b) => `d${day.replace(/-/g, "")}-b${b}`;
+async function dailyRank(day, n) {
+  const mine = rankBucket(n);
+  const fetchFix = (path) => fetch(`${RANK_API}/${path}`).then((r) => (r.ok ? r.json() : { value: 0 })).then((j) => j.value || 0);
+  await fetchFix(`hit/${RANK_NS}/${rankKey(day, mine)}`);
+  const counts = await Promise.all(RANK_BUCKETS.map((_, b) => fetchFix(`get/${RANK_NS}/${rankKey(day, b)}`)));
+  const total = counts.reduce((a, x) => a + x, 0);
+  const below = counts.slice(0, mine).reduce((a, x) => a + x, 0);
+  if (total <= 1) return { total, pct: null };
+  return { total, pct: Math.round(100 * (below + 0.5 * (counts[mine] - 1)) / (total - 1)) };
+}
+function rankText(r) {
+  if (!r) return "";
+  if (r.pct === null) return "🥇 Eres el primero en jugar hoy";
+  return `🏁 Has superado al ${r.pct}% de los ${r.total} jugadores de hoy`;
+}
+function showDailyRank(day, n) {
+  const el = $("res-unlock"), saved = save.daily[day];
+  if (saved.rank) { el.textContent = rankText(saved.rank); return; }
+  el.textContent = "Comparando con los demás jugadores…";
+  dailyRank(day, n).then((r) => {
+    saved.rank = r; persist();
+    if (game && game.day === day) el.textContent = rankText(r);
+  }).catch(() => { if (game && game.day === day) el.textContent = ""; });
+}
+
 function shareDaily(day) {
   const r = (save.daily || {})[day];
   if (!r) return;
   const [y, m, d] = day.split("-"), p = dailyPlate(day), n = r.n, streak = dailyStreak();
   const bar = "🟩".repeat(Math.min(10, n)) + "⬜".repeat(Math.max(0, 10 - n));
   const text = `Matrícula del día ${d}/${m}\n🚗 ${p.digits} ${p.combo}\n${bar}\n${n} ${n === 1 ? "palabra" : "palabras"} · ${r.score} puntos` +
-    (streak > 1 ? ` · 🔥 ${streak} días` : "") + "\nhttps://papaparaz.github.io/matriculas/";
+    (streak > 1 ? ` · 🔥 ${streak} días` : "") +
+    (r.rank && r.rank.pct !== null ? `\nMejor que el ${r.rank.pct}% de hoy` : "") + "\nhttps://papaparaz.github.io/matriculas/";
   if (navigator.share) navigator.share({ text }).catch(() => { });
   else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => floater("Copiado", "pégalo donde quieras"));
 }
@@ -2195,6 +2227,7 @@ function showResults({ stars, record, unlockMsg, allFound }) {
   } else $("res-score").parentElement.style.display = "";
   $("res-sub").textContent = sub;
   $("res-unlock").textContent = unlockMsg;
+  if (g.origin === "daily" && save.daily && save.daily[g.day]) showDailyRank(g.day, save.daily[g.day].n);
 
   $("res-sol-title").innerHTML = (g.type === "words" ? "Todas las soluciones" : "Soluciones de cada matrícula") +
     ` <small>toca una para ver su definición</small>`;
