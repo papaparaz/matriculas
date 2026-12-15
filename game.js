@@ -938,6 +938,7 @@ document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("clic
 
 let homeTimer = null;
 function renderHome() {
+  renderDailyBtn();
   $("home-stars").textContent = totalStars();
   $("home-stars-max").textContent = WORLDS.length * STAGES_PER_WORLD * 3;
   const w = highestUnlockedWorld();
@@ -1130,6 +1131,41 @@ function track(path, title) {
   } catch (e) { }
 }
 
+// Reto diario: la misma matrícula para todo el mundo cada día (como Wordle), una sola partida al día.
+function todayKey(d = new Date()) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function dailyPlate(key) {
+  const seed = key.split("-").reduce((a, x) => a * 100 + Number(x), 0);
+  const rng = mulberry32(seed);
+  const pool = POOLS[1];                         // dificultad «Ciudad»: entre 101 y 300 palabras
+  return { combo: comboFromIndex(pool[Math.floor(rng() * pool.length)]), digits: randomDigits(rng) };
+}
+function startDaily() {
+  const key = todayKey();
+  track("reto-diario", "Reto diario empezado");
+  startGame({ origin: "daily", world: 1, type: "words", day: key, replay: [dailyPlate(key)] });
+}
+function dailyStreak() {
+  const d = save.daily || {};
+  let n = 0; const t = new Date();
+  if (!d[todayKey(t)]) t.setDate(t.getDate() - 1);
+  while (d[todayKey(t)]) { n++; t.setDate(t.getDate() - 1); }
+  return n;
+}
+function renderDailyBtn() {
+  const done = (save.daily || {})[todayKey()], streak = dailyStreak();
+  $("daily-btn").innerHTML = `<b>Matrícula del día</b><small>${done ? `Hecha: ${done.score} puntos · toca para compartir` : "Nueva cada día · igual para todos"}${streak ? ` · 🔥 ${streak} ${streak === 1 ? "día" : "días"}` : ""}</small>`;
+}
+function shareDaily(day) {
+  const r = (save.daily || {})[day];
+  if (!r) return;
+  const [y, m, d] = day.split("-"), p = dailyPlate(day), n = r.n, streak = dailyStreak();
+  const bar = "🟩".repeat(Math.min(10, n)) + "⬜".repeat(Math.max(0, 10 - n));
+  const text = `Matrícula del día ${d}/${m}\n🚗 ${p.digits} ${p.combo}\n${bar}\n${n} ${n === 1 ? "palabra" : "palabras"} · ${r.score} puntos` +
+    (streak > 1 ? ` · 🔥 ${streak} días` : "") + "\nhttps://papaparaz.github.io/matriculas/";
+  if (navigator.share) navigator.share({ text }).catch(() => { });
+  else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => floater("Copiado", "pégalo donde quieras"));
+}
+
 function startGame(cfg) {
   const W = WORLDS[cfg.world];
   track(`partida/${cfg.type}`, `Partida empezada: ${MODES[cfg.type].name}`);
@@ -1169,7 +1205,7 @@ function startGame(cfg) {
 
   $("hud-title").innerHTML = `<span class="mode-badge m-${game.type}">${MODES[game.type].ico} ${MODES[game.type].name}</span> ` +
     (game.type === "words" ? `<span class="no-overtake" title="Prohibido adelantar">${NO_OVERTAKE_SVG}</span> ` : "") +
-    (cfg.origin === "stage" ? `${W.name} · ${cfg.stage + 1}/${STAGES_PER_WORLD}` : `Libre · ${W.level}`);
+    (cfg.origin === "stage" ? `${W.name} · ${cfg.stage + 1}/${STAGES_PER_WORLD}` : cfg.origin === "daily" ? "Matrícula del día" : `Libre · ${W.level}`);
   $("found-list").innerHTML = "";
   $("skip-btn").style.display = game.type === "overtake" ? "" : "none";
   updatePlateInfo();
@@ -1953,7 +1989,7 @@ function openStop() {
 }
 $("stop-btn").addEventListener("click", () => { sfx.key(); openStop(); });
 $("stop-cancel").addEventListener("click", () => togglePause(false));
-function backToMenu() { show(game && game.origin === "stage" ? "map" : "free"); }
+function backToMenu() { show(game && game.origin === "stage" ? "map" : game && game.origin === "daily" ? "home" : "free"); }
 $("pause-btn").addEventListener("click", () => togglePause(true));
 $("resume-btn").addEventListener("click", () => togglePause(false));
 $("giveup-btn").addEventListener("click", () => { togglePause(false); endGame(); });
@@ -1997,6 +2033,9 @@ function endGame(allFound) {
       unlockMsg = `🔓 Pantalla ${game.stage + 2} desbloqueada (${MODES[STAGE_MODES[game.stage + 1]].name})`;
     else if (!wasCleared && worldCleared(game.world))
       unlockMsg = "🏆 ¡Has completado todas las rutas!";
+  } else if (game.origin === "daily") {
+    save.daily = save.daily || {};
+    if (!save.daily[game.day]) { save.daily[game.day] = { score: game.score, n: game.found.length }; persist(); }
   } else if (!game.relax) {
     const k = freeKey(game.type, game.world);
     const prev = save.free[k] || 0;
@@ -2058,8 +2097,11 @@ function showResults({ stars, record, unlockMsg, allFound }) {
   if (g.type === "words") renderSolutions(SOL_PAGE);
   else renderPlateSolutions();
 
+  $("res-share").style.display = g.origin === "daily" ? "" : "none";
+  $("res-retry").style.display = g.origin === "daily" ? "none" : "";
   const next = $("res-next");
-  if (g.origin === "free") { next.textContent = "Otra"; next.style.display = ""; }
+  if (g.origin === "daily") next.style.display = "none";
+  else if (g.origin === "free") { next.textContent = "Otra"; next.style.display = ""; }
   else {
     const nx = nextStage(g.world, g.stage);
     next.textContent = "Siguiente";
@@ -2190,6 +2232,13 @@ $("res-map").addEventListener("click", () => {
   backToMenu();
 });
 // «Otra vez» repite la pantalla con letras nuevas (con las mismas sería repetir las palabras de memoria).
+$("res-share").addEventListener("click", () => shareDaily(game.day));
+$("daily-btn").addEventListener("click", () => {
+  sfx.key();
+  const day = todayKey();
+  if ((save.daily || {})[day]) return shareDaily(day);
+  startDaily();
+});
 $("res-retry").addEventListener("click", () => {
   if (game.origin === "stage") startStage(game.world, game.stage); else startFree(game.world, []);
 });

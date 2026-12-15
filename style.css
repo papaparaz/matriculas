@@ -362,3 +362,7 @@ body.type-parking.mode-game #lot { display: block; }
 .stop-btn { width: 44px; height: 44px; padding: 0; border: 0; background: transparent; flex: none; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
 .stop-btn svg { width: 100%; height: 100%; display: block; }
 .stop-btn:active { transform: scale(.92); }
+
+/* Matrícula del día */
+.btn.daily { background: linear-gradient(135deg, #2bb673, #1b8f5a) !important; color: #fff; display: flex; flex-direction: column; align-items: center; line-height: 1.15; padding-top: 8px; padding-bottom: 8px; }
+.btn.daily small { font-size: 12.5px; font-weight: 600; opacity: .9; }
