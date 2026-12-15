@@ -1153,7 +1153,7 @@ function dailyStreak() {
 }
 function renderDailyBtn() {
   const done = (save.daily || {})[todayKey()], streak = dailyStreak();
-  $("daily-btn").innerHTML = `<b>Matrícula del día</b><small>${done ? `Hecha: ${done.score} puntos · toca para compartir` : "Nueva cada día · igual para todos"}${streak ? ` · 🔥 ${streak} ${streak === 1 ? "día" : "días"}` : ""}</small>`;
+  $("daily-btn").innerHTML = `<i>📅</i><b>Matrícula del día</b><small>${done ? `✓ ${done.score} pts` : "¡Nueva!"}${streak ? ` · 🔥${streak}` : ""}</small>`;
 }
 // Comparación con los demás jugadores del día: contadores anónimos (abacus) por tramos de palabras encontradas.
 const RANK_API = "https://abacus.jasoncameron.dev";

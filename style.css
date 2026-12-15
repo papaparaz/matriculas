@@ -375,3 +375,21 @@ body.type-parking.mode-game #lot { display: block; }
 .word-chip.p2 { box-shadow: inset 0 -3px 0 #f08a24; }
 .turn-badge { padding: 1px 8px; border-radius: 8px; color: #fff; }
 .turn-badge.p1 { background: #2f7de1; } .turn-badge.p2 { background: #f08a24; }
+
+/* Portada compacta (2026-12-15): botones pequeños para que se vea el coche */
+.home-menu { gap: 8px; }
+.home-stars { font-size: 16px; }
+.home-menu .btn.big.primary { padding: 13px; font-size: 21px; }
+.home-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile { border: 0; border-radius: var(--radius); color: #fff; font: inherit; padding: 7px 4px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.1;
+  background: rgba(20, 24, 43, .78); box-shadow: 0 3px 0 rgba(0,0,0,.25); min-height: 66px; }
+.tile:active { transform: translateY(1px); filter: brightness(1.15); }
+.tile i { font-style: normal; font-size: 21px; line-height: 1; margin-bottom: 2px; }
+.tile b { font-size: 13px; font-weight: 800; }
+.tile small { font-size: 11px; font-weight: 600; opacity: .9; }
+.tile.daily { background: linear-gradient(135deg, #2bb673, #1b8f5a); }
+.tile.duo { background: linear-gradient(135deg, #f08a24, #d4621a); }
+.home-chips { display: flex; gap: 8px; justify-content: center; }
+.chip { border: 0; border-radius: 999px; background: rgba(20, 24, 43, .7); color: #fff; font: inherit; font-size: 13.5px; font-weight: 600; padding: 8px 13px; white-space: nowrap; }
+.chip:active { filter: brightness(1.2); }
+#home { background: linear-gradient(to bottom, rgba(0,0,0,.18), transparent 25%, transparent 72%, rgba(0,0,0,.45)); }
