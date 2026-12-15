@@ -1226,6 +1226,21 @@ function shareDuel() {
   if (navigator.share) navigator.share({ text, url }).catch(() => { });
   else if (navigator.clipboard) navigator.clipboard.writeText(text + "\n" + url).then(() => floater("Copiado", "pégalo donde quieras"));
 }
+function shareResult() {
+  const g = game, b = g.brag;
+  if (!b) return;
+  const W = WORLDS[g.world], { n, total } = progress();
+  let what = g.type === "words" ? `🚗 ${g.plates[0].digits} ${g.plates[0].combo} · ${n} ${n === 1 ? "palabra" : "palabras"}`
+    : g.type === "overtake" ? `🚗 He adelantado ${n} ${n === 1 ? "coche" : "coches"}`
+    : `🅿️ ${n} de ${total} coches aparcados`;
+  let text = (b.record ? "🏆 ¡Nuevo récord en Matrículas!" : b.allFound ? "💯 ¡Las he sacado todas en Matrículas!" : "⭐ ¡Gran partida en Matrículas!") +
+    `\n${MODES[g.type].name} · ${W.name}` + (g.origin === "stage" ? ` · pantalla ${g.stage + 1}` : "") +
+    `\n${what}\n${g.score} puntos` + (b.stars ? " " + "⭐".repeat(b.stars) : "") +
+    (b.unlockMsg.startsWith("🔓 ¡Nueva") ? `\n🔓 He desbloqueado ${WORLDS[g.world + 1].name}` : b.unlockMsg.startsWith("🏆") ? "\n🏆 ¡He completado todas las rutas!" : "") +
+    "\n¿Me superas?";
+  if (navigator.share) navigator.share({ text, url: SITE_URL }).catch(() => { });
+  else if (navigator.clipboard) navigator.clipboard.writeText(text + "\n" + SITE_URL).then(() => floater("Copiado", "pégalo donde quieras"));
+}
 function nextTurn() {
   game.turn = 1 - game.turn;
   game.timeLeft = game.timeTotal; game.lastTick = 0;
@@ -2170,6 +2185,10 @@ function endGame(allFound) {
   track(`fin/${game.type}/ruta-${game.world + 1}`, `Partida terminada: ${MODES[game.type].name}, ruta ${game.world + 1}`);
   if (unlockMsg.includes("Nueva ruta")) track(`ruta-desbloqueada/${game.world + 2}`, `Ruta ${game.world + 2} desbloqueada`);
 
+  // Buen resultado (partidas normales): récord, 3 estrellas, todas encontradas o ruta nueva -> botón Compartir
+  game.brag = (game.origin === "stage" || game.origin === "free") && game.score > 0 &&
+    (record || stars === 3 || allFound || unlockMsg.startsWith("🔓 ¡Nueva") || unlockMsg.startsWith("🏆"))
+    ? { record, stars, allFound, unlockMsg } : null;
   setTimeout(() => showResults({ stars, record, unlockMsg, allFound }), 700);
 }
 
@@ -2234,7 +2253,7 @@ function showResults({ stars, record, unlockMsg, allFound }) {
   if (g.type === "words") renderSolutions(SOL_PAGE);
   else renderPlateSolutions();
 
-  $("res-share").style.display = g.origin === "daily" || g.origin === "duel" ? "" : "none";
+  $("res-share").style.display = g.origin === "daily" || g.origin === "duel" || g.brag ? "" : "none";
   $("res-share").textContent = g.origin === "duel" ? (g.rival ? "Responder" : "Retar") : "Compartir";
   $("res-retry").style.display = g.origin === "daily" || g.origin === "duel" ? "none" : "";
   $("res-retry").textContent = g.origin === "turns" ? "Revancha" : "Otra vez";
@@ -2371,7 +2390,7 @@ $("res-map").addEventListener("click", () => {
   backToMenu();
 });
 // «Otra vez» repite la pantalla con letras nuevas (con las mismas sería repetir las palabras de memoria).
-$("res-share").addEventListener("click", () => game.origin === "duel" ? shareDuel() : shareDaily(game.day));
+$("res-share").addEventListener("click", () => game.origin === "duel" ? shareDuel() : game.origin === "daily" ? shareDaily(game.day) : shareResult());
 $("daily-btn").addEventListener("click", () => {
   sfx.key();
   const day = todayKey();
