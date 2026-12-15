@@ -1472,8 +1472,8 @@ $("skip-btn").addEventListener("click", () => {
 
 /* ---------- Teclado ---------- */
 
-// Como el teclado del iPhone (WhatsApp): borrar abajo a la derecha; «aceptar» en el sitio de las mayúsculas.
-const KB_ROWS = ["QWERTYUIOP", "ASDFGHJKLÑ", ">ZXCVBNM<"];
+// Borrar arriba a la derecha (al final de la primera fila) y «aceptar» abajo a la derecha.
+const KB_ROWS = ["QWERTYUIOP<", "ASDFGHJKLÑ", "ZXCVBNM>"];
 function renderKeyboard() {
   const kb = $("keyboard");
   kb.innerHTML = "";
