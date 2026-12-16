@@ -1136,13 +1136,14 @@ function todayKey(d = new Date()) { return d.getFullYear() + "-" + String(d.getM
 function dailyPlate(key) {
   const seed = key.split("-").reduce((a, x) => a * 100 + Number(x), 0);
   const rng = mulberry32(seed);
-  const pool = POOLS[1];                         // dificultad «Ciudad»: entre 101 y 300 palabras
+  // Desde el 17/12/2026, dificultad «Barrio» (más de 300 palabras posibles); antes «Ciudad», para no cambiar días ya jugados.
+  const pool = key >= "2026-12-17" ? POOLS[0] : POOLS[1];
   return { combo: comboFromIndex(pool[Math.floor(rng() * pool.length)]), digits: randomDigits(rng) };
 }
 function startDaily() {
   const key = todayKey();
   track("reto-diario", "Reto diario empezado");
-  startGame({ origin: "daily", world: 1, type: "words", day: key, replay: [dailyPlate(key)] });
+  startGame({ origin: "daily", world: key >= "2026-12-17" ? 0 : 1, type: "words", day: key, replay: [dailyPlate(key)] });
 }
 function dailyStreak() {
   const d = save.daily || {};
