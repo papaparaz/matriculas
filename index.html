@@ -138,13 +138,14 @@
       <ul>
         <li><b>Valor de las letras:</b> cada consonante vale más cuanto menos se usa en español.
           <div id="letter-values"></div></li>
-        <li><b>Rareza de la matrícula:</b> cuantas menos palabras se puedan formar, mayor multiplicador (de ×1 a ×4).</li>
+        <li><b>Rareza de la matrícula:</b> cuantas menos palabras conocidas se puedan formar, mayor multiplicador (de ×1 a ×4).</li>
+        <li><b>Palabras poco usadas:</b> según una lista de las palabras más usadas en español, las muy comunes valen ×1, las comunes ×1,2, las normales ×1,5, las poco comunes ×1,8 y las raras ×2 (salen en dorado).</li>
         <li><b>Palabras cortas:</b> las palabras cortas suman más, y la más corta posible lleva un ×1,5 extra.</li>
         <li><b>Nombres propios:</b> ×0,5.</li>
         <li><b>Misma familia:</b> si ya has dicho una palabra de la misma raíz (<i>morder</i> → <i>mordido, mordida</i>), la nueva vale la mitad. Compensa buscar palabras distintas.</li>
       </ul>
       <h3>Rutas y pantallas</h3>
-      <p>Cada ruta tiene 6 pantallas, siempre en este orden: Adelantar, Aparcar, Palabras, y otra vez las tres. Consigue al menos <span class="star">★</span> para desbloquear la siguiente pantalla, y supera las 6 para abrir la siguiente ruta. Cada ruta es más difícil: matrículas con menos soluciones y menos tiempo. Las matrículas cambian cada vez que juegas.</p>
+      <p>Cada ruta tiene 6 pantallas, siempre en este orden: Adelantar, Aparcar, Palabras, y otra vez las tres. Consigue al menos <span class="star">★</span> para desbloquear la siguiente pantalla, y supera las 6 para abrir la siguiente ruta. Cada ruta es más difícil: matrículas con menos soluciones, palabras menos conocidas y menos tiempo. Las matrículas cambian cada vez que juegas.</p>
       <p>Al acabar el tiempo verás <b>todas las palabras</b> que se podían formar. Toca cualquiera para ver su definición en la RAE.</p>
     </div>
   </section>
@@ -274,6 +275,7 @@
   <div id="loading">Cargando diccionario…</div>
 </div>
 <script src="words.js"></script>
+<script src="freq.js"></script>
 <script src="game.js"></script>
 <!-- Estadísticas anónimas de visitas y partidas (GoatCounter: sin cookies ni datos personales) -->
 <script data-goatcounter="https://matriculas.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>

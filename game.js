@@ -61,6 +61,23 @@ let FIRST_PROPER = 0;
 })();
 function isProper(i) { return i >= FIRST_PROPER; }
 
+// Frecuencia de uso (freq.js): palabras del diccionario de la más usada a la menos (lista de subtítulos
+// FrequencyWords). Las que no aparecen son poco usadas. EASE = lo fácil que es cada matrícula según lo
+// conocidas que son sus palabras.
+const FREQ_RANK = new Map();
+(window.FREQ || "").split("|").forEach((w, r) => { if (w && !FREQ_RANK.has(w)) FREQ_RANK.set(w, r); });
+window.FREQ = null;
+const EASE = window.EASE || window.COUNTS.map((n) => n * 10);
+// Uso de la palabra: [nombre, multiplicador]. Las menos usadas suman más.
+function wordUse(norm) {
+  const r = FREQ_RANK.get(norm);
+  if (r === undefined) return ["rara", 2];
+  if (r < 1000) return ["muy común", 1];
+  if (r < 3000) return ["común", 1.2];
+  if (r < 10000) return ["normal", 1.5];
+  return ["poco común", 1.8];
+}
+
 function normalize(s) {
   return s.toLowerCase().replace(/[áàä]/g, "a").replace(/[éèë]/g, "e").replace(/[íìï]/g, "i")
     .replace(/[óòö]/g, "o").replace(/[úùü]/g, "u").replace(/[^a-zñ]/g, "");
@@ -185,12 +202,14 @@ const ROOT_MULT = 0.5;
 /* ---------- Puntuación ---------- */
 
 function letterBase(combo) { return LETTER_VALUE[combo[0]] + LETTER_VALUE[combo[1]] + LETTER_VALUE[combo[2]]; }
-function rarityMult(n) { return Math.round(Math.min(4, Math.max(1, 1 + Math.log10(1000 / n))) * 10) / 10; }
+// Rareza de la matrícula según su facilidad (EASE): cuantas menos palabras conocidas, mayor multiplicador.
+function rarityMult(ease) { return Math.round(Math.min(4, Math.max(1, 1 + 1.15 * Math.log10(400 / Math.max(1, ease)))) * 10) / 10; }
 function lengthMult(len) { return 1 + 0.1 * Math.max(0, 10 - len); }
 const PROPER_MULT = 0.5; // los nombres propios puntúan la mitad
-// n = palabras del diccionario posibles (los nombres propios no cambian la rareza de la matrícula).
-function wordPoints(word, combo, n, minLen, proper) {
-  let p = 10 * letterBase(combo) * rarityMult(n) * lengthMult(word.length);
+// ease = facilidad de la matrícula (los nombres propios no cambian la rareza de la matrícula).
+function wordPoints(word, combo, ease, minLen, proper) {
+  let p = 10 * letterBase(combo) * rarityMult(ease) * lengthMult(word.length);
+  if (!proper) p *= wordUse(word)[1];
   if (word.length <= minLen) p *= 1.5;
   if (proper) p *= PROPER_MULT;
   return Math.round(p);
@@ -228,9 +247,19 @@ function combosInBand(w) {
 
 function randomDigits(rng) { return String(Math.floor(rng() * 10000)).padStart(4, "0"); }
 
-// Matrículas de cada ruta ordenadas de más a menos soluciones; cada pantalla saca las suyas de un tramo
-// (las primeras pantallas, más fáciles). Cada partida elige al azar y evita las que han salido hace poco.
-const POOLS = WORLDS.map((w, wi) => combosInBand(wi).sort((a, b) => window.COUNTS[b] - window.COUNTS[a]));
+// Matrículas ordenadas de más fácil a más difícil según lo conocidas que son sus palabras (EASE); cada ruta
+// se queda con tantas como le tocan por su número de soluciones (min/max), y cada pantalla saca las suyas
+// de un tramo (las primeras pantallas, más fáciles). Cada partida elige al azar y evita las recientes.
+const POOLS = (() => {
+  const sizes = WORLDS.map((w, wi) => combosInBand(wi).length);
+  const all = [];
+  for (let i = 0; i < 8000; i++) if (window.COUNTS[i] >= 1 && window.COUNTS[i] <= WORLDS[0].max) all.push(i);
+  all.sort((a, b) => EASE[b] - EASE[a] || window.COUNTS[b] - window.COUNTS[a] || a - b);
+  let a = 0;
+  return sizes.map((n) => all.slice(a, a += n));
+})();
+// Reto diario hasta el 16/12/2026: ruta «Ciudad» ordenada por número de soluciones (como entonces).
+const OLD_CITY_POOL = combosInBand(1).sort((a, b) => window.COUNTS[b] - window.COUNTS[a]);
 const RECENT_MAX = 80;
 function poolSlice(w, stage) {
   const p = POOLS[w];
@@ -943,7 +972,7 @@ function renderHome() {
   $("home-stars-max").textContent = WORLDS.length * STAGES_PER_WORLD * 3;
   const w = highestUnlockedWorld();
   scene.setTheme(WORLDS[w].theme);
-  const pool = combosInBand(w);
+  const pool = POOLS[w];
   const combo = comboFromIndex(pool[Math.floor(Math.random() * pool.length)]);
   showCar(randomDigits(Math.random), combo, { night: THEMES[WORLDS[w].theme].night });
   clearInterval(homeTimer);
@@ -1106,6 +1135,7 @@ function newPlate(combo, digits) {
     solSet: new Set(sols.map((i) => NORMS[i])),
     total: sols.length,
     common: common.length,
+    ease: EASE[comboIndex(combo)],
     // La bonificación de «la más corta» se mide con las palabras del diccionario.
     minLen: common.length ? NORMS[common[0]].length : sols.length ? NORMS[sols[0]].length : 0,
     word: null,      // en «Adelantar» y «Aparcar»: la palabra con la que se resolvió ({ idx, pts })
@@ -1137,7 +1167,7 @@ function dailyPlate(key) {
   const seed = key.split("-").reduce((a, x) => a * 100 + Number(x), 0);
   const rng = mulberry32(seed);
   // Desde el 17/12/2026, dificultad «Barrio» (más de 300 palabras posibles); antes «Ciudad», para no cambiar días ya jugados.
-  const pool = key >= "2026-12-17" ? POOLS[0] : POOLS[1];
+  const pool = key >= "2026-12-17" ? POOLS[0] : OLD_CITY_POOL;
   return { combo: comboFromIndex(pool[Math.floor(rng() * pool.length)]), digits: randomDigits(rng) };
 }
 function startDaily() {
@@ -1404,7 +1434,7 @@ function updatePlateInfo() {
   const p = curPlate(), c = p.combo;
   $("chip-letters").innerHTML = `<b>${c[0]} ${c[1]} ${c[2]}</b> · ${letterBase(c)} pts`;
   const nProper = p.total - p.common;
-  $("chip-rarity").innerHTML = `Rareza <b>×${rarityMult(p.common).toLocaleString("es-ES")}</b> · ${p.common} posibles` +
+  $("chip-rarity").innerHTML = `Rareza <b>×${rarityMult(p.ease).toLocaleString("es-ES")}</b> · ${p.common} posibles` +
     (nProper ? ` + ${nProper} <i>nombres</i>` : "");
   renderKeyboard();
 }
@@ -1783,7 +1813,8 @@ function submitWord() {
   // Palabras de la misma familia que otra ya dicha (morder -> mordido) puntúan menos.
   const st = stem(w);
   const rel = game.found.find((f) => sameRoot(f.stem, st));
-  let pts = wordPoints(w, c, p.common, p.minLen, proper);
+  let pts = wordPoints(w, c, p.ease, p.minLen, proper);
+  const use = proper ? null : wordUse(w);
   if (rel) pts = Math.round(pts * ROOT_MULT);
   const prevStars = currentStars();
   game.found.push({ idx, pts, plate: game.cur, stem: st, root: rel ? rel.idx : -1 });
@@ -1794,8 +1825,9 @@ function submitWord() {
 
   const disp = DISPS[idx].split("/")[0];
   const chip = document.createElement("span");
-  chip.className = "word-chip" + (proper ? " proper" : "") + (rel ? " related" : "") + (game.origin === "turns" ? " p" + (game.turn + 1) : "");
+  chip.className = "word-chip" + (proper ? " proper" : "") + (rel ? " related" : "") + (use && use[1] >= 1.8 ? " rare" : "") + (game.origin === "turns" ? " p" + (game.turn + 1) : "");
   chip.innerHTML = `${disp}<small>+${pts}</small>`;
+  if (use) chip.title = "Palabra " + use[0] + (use[1] > 1 ? " (×" + use[1].toLocaleString("es-ES") + ")" : "");
   $("found-list").prepend(chip);
 
   const shortest = w.length <= p.minLen;
