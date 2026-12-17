@@ -66,6 +66,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
   <div class="sub2">corre por la huerta · caza limones</div>
   <div class="cbtns">
     <button class="btn big" id="b-play">¡A correr!</button>
+    <button class="btn big" id="b-throw" style="background:#f2b705;color:#3a2300;box-shadow:0 6px 0 #b88600,0 10px 24px rgba(0,0,0,.25);margin-top:12px">Tírale limones</button>
     <button class="btn alt" id="b-reset" style="display:none">Empezar desde la pantalla 1</button>
   </div>
 </div>
@@ -99,6 +100,15 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
   <h2>¡Uy, Ícaro está agotado!</h2>
   <p>Se ha dado demasiados golpes. Se sacude, bebe un poco de agua y lo vuelve a intentar.</p>
   <button class="btn" id="b-again">Otra vez</button>
+  <button class="btn alt" data-home>Ir al inicio</button>
+</div></div>
+
+<div class="screen" id="s-tend"><div class="card">
+  <div class="k">TÍRALE LIMONES</div>
+  <h2>¡Se acabó el tiempo!</h2>
+  <div class="stars" id="te-s"></div>
+  <p id="te-p"></p>
+  <button class="btn" id="b-tagain">Otra vez</button>
   <button class="btn alt" data-home>Ir al inicio</button>
 </div></div>
 
@@ -358,9 +368,100 @@ function render(t,dt){animDog(t,dt);
   const cx=(G?dog.X:0)*.55;cam.position.x+=(cx-cam.position.x)*Math.min(1,dt*6);cam.position.y=3.1+(G?dog.h*.25:0);cam.position.z=5.6;cam.lookAt(cam.position.x*.6,1.1,-7);
   sun.target.position.set(dogM.position.x,0,-4);sun.position.x=sun.target.position.x+(G&&G.L.sun>.6?8:-6);
   R3.render(scene,cam)}
-function loop(ts){const t=ts/1000;const dt=Math.min(.033,t-(last||t));last=t;if(state==="play"&&!paused&&G)step(dt);if(state!=="home")render(t,dt);requestAnimationFrame(loop)}
+function loop(ts){const t=ts/1000;const dt=Math.min(.033,t-(last||t));last=t;if(state==="throw"||state==="tend"){if(state==="throw"&&!paused)tStep(dt);tRender(t,dt)}else{if(state==="play"&&!paused&&G)step(dt);if(state!=="home")render(t,dt)}requestAnimationFrame(loop)}
 applyTheme(LEVELS[0]);clearScenery();nextScen=0;while(nextScen<130){placeScenery(nextScen,LEVELS[0]);nextScen+=rnd(3.2,4.6)}
 requestAnimationFrame(loop);
+
+/* ================= MODO «TÍRALE LIMONES» =================
+   Coges limones del limonero (sin tocar los pinchos) y se los lanzas a Ícaro, que los caza con la boca. */
+const T={on:false};
+const sc2=new THREE.Scene();
+const cam2=new THREE.PerspectiveCamera(62,1,.05,300);
+function resize2(){cam2.aspect=W/H;cam2.fov=W<H?70:55;cam2.updateProjectionMatrix()}
+addEventListener("resize",resize2);resize2();
+(function buildField(){
+  sc2.background=skyTex("#4fa7e6","#a9dcf7","#e9f7fd");sc2.fog=new THREE.Fog(0xe9f7fd,30,120);
+  sc2.add(new THREE.HemisphereLight(0xdff1ff,0x6c8a3c,.8));
+  const s=new THREE.DirectionalLight(0xfff3d6,.95);s.position.set(-6,12,8);s.castShadow=true;s.shadow.mapSize.set(1024,1024);Object.assign(s.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:40});s.target.position.set(0,0,-8);sc2.add(s);sc2.add(s.target);
+  const gt=canvasTex(256,256,(g,w,h)=>{g.fillStyle="#86ba5a";g.fillRect(0,0,w,h);for(let i=0;i<1800;i++){g.strokeStyle=Math.random()<.5?"rgba(70,120,40,.5)":"rgba(170,210,110,.5)";const x=rnd(0,w),y=rnd(0,h);g.beginPath();g.moveTo(x,y);g.lineTo(x+rnd(-2,2),y-rnd(3,7));g.stroke()}for(let i=0;i<50;i++){g.fillStyle=Math.random()<.75?"#ffd23a":"#fff";g.beginPath();g.arc(rnd(0,w),rnd(0,h),2.2,0,7);g.fill()}},[40,40]);
+  const gr=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshLambertMaterial({map:gt}));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;sc2.add(gr);
+  const dirt=new THREE.Mesh(new THREE.CircleGeometry(9,32),new THREE.MeshLambertMaterial({map:roadTex.clone()}));dirt.material.map.repeat.set(3,3);dirt.material.map.needsUpdate=true;dirt.rotation.x=-Math.PI/2;dirt.position.set(0,.01,-8);dirt.scale.set(1,.75,1);dirt.receiveShadow=true;sc2.add(dirt);
+  for(let i=0;i<14;i++){const a=-Math.PI*.95+i/13*Math.PI*.9;const t=Math.random()<.75?makeTree():makePalm();t.position.set(Math.cos(a)*rnd(15,24),0,-8+Math.sin(a)*rnd(13,20));t.scale.setScalar(rnd(1,1.3));sc2.add(t)}
+  for(let i=0;i<10;i++){const b=makeBush();b.position.set(rnd(-12,12),0,rnd(-20,-12));sc2.add(b)}
+  const h=makeHome();h.position.set(9,0,-24);h.rotation.y=-.4;sc2.add(h);
+  for(let i=0;i<16;i++){const x=-9+i*1.2;sc2.add(mesh(GEO.box,MAT.post,x,.45,1.5,.08,.9,.08));}sc2.add(mesh(GEO.box,MAT.post,0,.75,1.5,19,.06,.05));sc2.add(mesh(GEO.box,MAT.post,0,.4,1.5,19,.06,.05));
+  const mt=new THREE.Group();for(let i=0;i<18;i++){const x=-90+i*11+rnd(-3,3),hh=rnd(8,15);mt.add(mesh(GEO.cone,M(i%2?0x8fa39a:0x7f9488),x,hh/2-1,-80+rnd(-6,6),rnd(12,18),hh,rnd(8,11),false))}sc2.add(mt)})();
+// rama del limonero delante de ti (arriba de la pantalla)
+const branch=new THREE.Group();sc2.add(branch);
+(function buildBranch(){const main=mesh(GEO.cyl,MAT.trunk,0,0,0,.07,7,.07);main.rotation.z=Math.PI/2;branch.add(main);
+  for(let i=0;i<5;i++){const sb=mesh(GEO.cyl,MAT.trunk,-2.4+i*1.2,-.28,0,.035,.7,.035);sb.rotation.z=(i%2?.6:-.6);branch.add(sb)}
+  for(let i=0;i<26;i++){const l=mesh(GEO.sph,i%3?MAT.leaf:MAT.leaf2,rnd(-3.2,3.2),rnd(-.05,.3),rnd(-.35,.2),rnd(.12,.2),.035,rnd(.06,.09));l.rotation.set(rnd(-.5,.5),rnd(0,3),rnd(-.8,.8));branch.add(l)}
+  branch.position.set(0,2.7,2.2)})();
+const slots=[];for(let i=0;i<7;i++)slots.push({x:-2.6+i*.87,y:rnd(-.55,-.35),lemon:null,thorn:null});
+const thornGeo=new THREE.ConeGeometry(.045,.28,5),thornMat=M(0x4a3a18);
+function makeThornCluster(){const g=new THREE.Group();for(let k=0;k<3;k++){const c=new THREE.Mesh(thornGeo,thornMat);c.rotation.z=Math.PI+(k-1)*.7;c.position.set((k-1)*.07,-.08,0);g.add(c)}const hit=new THREE.Mesh(new THREE.SphereGeometry(.2,6,4),new THREE.MeshBasicMaterial({visible:false}));hit.position.y=-.12;g.add(hit);g.userData.hit=hit;return g}
+const dog2=makeDog();sc2.add(dog2);dog2.scale.setScalar(1.15);
+const blob2=new THREE.Mesh(new THREE.CircleGeometry(.6,16),new THREE.MeshBasicMaterial({color:0x3a2410,transparent:true,opacity:.25,depthWrite:false}));blob2.rotation.x=-Math.PI/2;blob2.position.y=.02;sc2.add(blob2);
+const ray=new THREE.Raycaster();
+const TLV=[{t:"Ícaro cerca",dog:[4,9],sp:4.2,thorns:.35},{t:"Ícaro corre más",dog:[5,12],sp:5.2,thorns:.5},{t:"Lejos y con pinchos",dog:[6,14],sp:6,thorns:.65}];
+function tStart(){T.on=true;state="throw";G=null;T.time=60;T.basket=2;T.score=0;T.combo=0;T.best=S.tBest||0;T.flying=[];T.ground=[];T.lv=0;T.t=0;T.dog={x:0,z:-7,tx:0,tz:-7,h:0,vh:0,happy:0,chase:null,wait:0};T.nextGrow=.3;T.shake=0;
+  slots.forEach(s=>{if(s.lemon){branch.remove(s.lemon);s.lemon=null}if(s.thorn){branch.remove(s.thorn);s.thorn=null}});
+  {const d=cam2.position.z-branch.position.z||4,hw=Math.tan(cam2.fov*Math.PI/360)*4*cam2.aspect;const span=Math.min(2.6,hw*.78);slots.forEach((s,i)=>s.x=-span+i*(2*span/(slots.length-1)))}
+  for(let i=0;i<4;i++)grow();
+  $("hud").style.display="flex";$("dot").style.backgroundImage=`url(${PHOTO})`;tHud();show("");
+  showTip("Toca los limones de la rama (¡cuidado con los pinchos!) y desliza hacia arriba para lanzárselos a Ícaro");last=0}
+function grow(){const free=slots.filter(s=>!s.lemon);if(!free.length)return;const s=free[Math.floor(Math.random()*free.length)];const l=makeLemon(1.05);l.position.set(s.x,s.y,0);l.userData.slot=s;s.lemon=l;branch.add(l);
+  const lv=TLV[T.lv];if(Math.random()<lv.thorns){if(s.thorn)branch.remove(s.thorn);const th=makeThornCluster();th.position.set(s.x+(Math.random()<.5?-.28:.28),s.y+.12,.05);th.userData.slot=s;s.thorn=th;branch.add(th)}}
+function tHud(){$("lem").textContent=T.basket;$("hearts").textContent=`⏱ ${Math.ceil(T.time)} · ⭐ ${T.score}`;const p=1-T.time/60;$("prog").style.width=(p*100)+"%";$("dot").style.left=(p*100)+"%"}
+// gestos: tocar para coger, deslizar hacia arriba para lanzar
+let tsw=null;
+addEventListener("pointerdown",e=>{if(state!=="throw"||paused)return;if(e.target.closest&&e.target.closest("button,.card"))return;tsw={x:e.clientX,y:e.clientY,t:performance.now()}},true);
+addEventListener("pointerup",e=>{if(state!=="throw"||paused||!tsw)return;const dx=e.clientX-tsw.x,dy=e.clientY-tsw.y,dt=(performance.now()-tsw.t)/1000;const s0=tsw;tsw=null;
+  if(dy<-40&&Math.abs(dy)>Math.abs(dx)*.6){throwLemon(dx,-dy,Math.max(.08,dt));return}
+  if(Math.hypot(dx,dy)<14)tapAt(s0.x,s0.y)},true);
+function tapAt(x,y){const v=new THREE.Vector2(x/W*2-1,-(y/H)*2+1);ray.setFromCamera(v,cam2);
+  const targets=[];slots.forEach(s=>{if(s.lemon)targets.push(...s.lemon.children.map(c=>({o:c,s,k:"lemon"})));if(s.thorn)targets.push({o:s.thorn.userData.hit,s,k:"thorn"},...s.thorn.children.filter(c=>c!==s.thorn.userData.hit).map(c=>({o:c,s,k:"thorn"})))});
+  const hits=ray.intersectObjects(targets.map(t=>t.o),false);if(!hits.length){
+    // ayuda: si el toque cae cerca de un limón en pantalla, también vale
+    let best=null,bd=1e9;slots.forEach(s=>{if(!s.lemon)return;const p=s.lemon.getWorldPosition(new THREE.Vector3()).project(cam2);const sx=(p.x+1)/2*W,sy=(1-p.y)/2*H;const d=Math.hypot(sx-x,sy-y);if(d<bd){bd=d;best=s}});if(best&&bd<46*Math.max(1,W/420))pick(best);return}
+  const hit=targets.find(t=>t.o===hits[0].object);if(hit.k==="thorn"){T.time=Math.max(0,T.time-4);T.combo=0;T.shake=.35;sfx.bump();pop("¡Ay, un pincho! −4 s");vibe(80);tHud()}else pick(hit.s)}
+function pick(s){if(T.basket>=5){pop("¡La cesta está llena!");return}branch.remove(s.lemon);s.lemon=null;if(s.thorn&&Math.random()<.5){branch.remove(s.thorn);s.thorn=null}T.basket++;sfx.catch(2);tHud()}
+function vibe(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+function throwLemon(dx,dy,dt){if(T.basket<=0){pop("Coge primero un limón de la rama");return}T.basket--;tHud();
+  const power=Math.min(1,(dy/Math.max(H,1))*1.4+.15/dt*.06);const dist=4+power*12;const ang=Math.atan2(dx,dy)*.9;
+  const tx=Math.sin(ang)*dist,tz=1.8-Math.cos(ang)*dist;const p0=new THREE.Vector3(0,1.3,3.2);const tt=.55+dist*.045;const g=9.8;
+  const v=new THREE.Vector3((tx-p0.x)/tt,(1-p0.y+.5*g*tt*tt)/tt,(tz-p0.z)/tt);const m=makeLemon(1.3);m.position.copy(p0);sc2.add(m);
+  const f={m,v,land:{x:tx,z:tz},t:0,tt};T.flying.push(f);T.dog.chase=f;sfx.jump()}
+function tStep(dt){T.t+=dt;T.time-=dt;const lv=TLV[T.lv];
+  if(T.score>=6&&T.lv===0){T.lv=1;pop("¡Ícaro se anima! Ahora corre más")}if(T.score>=14&&T.lv===1){T.lv=2;pop("¡Más lejos y más pinchos!")}
+  T.nextGrow-=dt;if(T.nextGrow<=0){grow();T.nextGrow=rnd(.7,1.3)}
+  const d=T.dog;
+  if(d.chase){d.tx=d.chase.land.x;d.tz=d.chase.land.z}else{d.wait-=dt;if(d.wait<=0){d.tx=rnd(-lv.dog[1]*.45,lv.dog[1]*.45);d.tz=-rnd(lv.dog[0],lv.dog[1]);d.wait=rnd(1.5,3.2)}}
+  const vx=d.tx-d.x,vz=d.tz-d.z,dd=Math.hypot(vx,vz);const spd=d.chase?lv.sp:1.6;const moving=dd>.15;
+  if(moving){const k=Math.min(dd,spd*dt)/dd;d.x+=vx*k;d.z+=vz*k}
+  d.vh-=20*dt;d.h+=d.vh*dt;if(d.h<0){d.h=0;d.vh=0}
+  // vuelo de los limones
+  for(const f of T.flying){f.t+=dt;f.v.y-=9.8*dt;f.m.position.addScaledVector(f.v,dt);f.m.rotation.x+=dt*8;
+    dog2.updateMatrixWorld();const mouth=dog2.userData.head.localToWorld(new THREE.Vector3(0,-.1,-.42));const dist=f.m.position.distanceTo(mouth);
+    if(d.chase===f&&f.m.position.y<2.6&&f.v.y<0&&Math.hypot(f.m.position.x-d.x,f.m.position.z-d.z)<1.6&&d.h===0&&f.m.position.y>1.25)d.vh=6;
+    if(dist<.62){f.caught=true;T.score++;T.combo++;const bonus=T.combo>=3?1:0;T.score+=bonus;d.happy=1.2;sc2.remove(f.m);sfx.catch(5+Math.min(2,T.combo));pop(T.combo>=3?`¡Cazado! Racha ×${T.combo} (+1)`:"¡Cazado!");vibe(30);if(d.chase===f)d.chase=null;tHud();continue}
+    if(f.m.position.y<.12){f.done=true;f.m.position.y=.12;T.ground.push({m:f.m,life:2.5});T.combo=0;if(d.chase===f){d.chase=null;d.wait=.8}pop("¡Uy, al suelo!")}}
+  T.flying=T.flying.filter(f=>!f.caught&&!f.done);
+  for(const g of T.ground){g.life-=dt;if(g.life<.5)g.m.scale.setScalar(Math.max(.01,g.life/.5))}T.ground=T.ground.filter(g=>{if(g.life<=0){sc2.remove(g.m);return false}return true});
+  if(d.happy>0)d.happy-=dt;if(T.shake>0)T.shake-=dt;
+  tHud();if(T.time<=0)tEnd()}
+function tEnd(){state="tend";const best=Math.max(S.tBest||0,T.score);const rec=T.score>(S.tBest||0);S.tBest=best;save();sfx.win();
+  const stars=T.score>=18?3:T.score>=10?2:1;$("te-s").innerHTML=[1,2,3].map(n=>`<span class="${n<=stars?"":"off"}">⭐</span>`).join("");
+  $("te-p").textContent=`Ícaro ha cazado ${T.score} limones${rec?" ¡Nuevo récord!":` · Récord: ${best}`}`;show("s-tend")}
+function tRender(t,dt){const d=T.dog;const u=dog2.userData;
+  dog2.position.set(d.x,d.h,d.z);const mv=Math.hypot(d.tx-d.x,d.tz-d.z)>.15;
+  const face=mv?Math.atan2(-(d.tx-d.x),-(d.tz-d.z)):Math.PI;dog2.rotation.y+=((face-dog2.rotation.y+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,dt*8);
+  const ph=t*(d.chase?15:9);u.legs.forEach((L,k)=>L.rotation.x=d.h>.05?(k<2?-.9:.9):mv?Math.sin(ph+(k===0||k===3?0:Math.PI))*.8:0);
+  u.body.position.y=mv&&d.h===0?Math.abs(Math.sin(ph))*.06:0;u.tail.rotation.z=Math.sin(t*(d.happy>0?22:8))*.45;u.head.rotation.x=d.chase?-.35:Math.sin(t*2)*.05;
+  blob2.position.set(d.x,.02,d.z);
+  branch.position.y=2.7+Math.sin(t*1.3)*.03;branch.rotation.z=Math.sin(t*.9)*.015+(T.shake>0?Math.sin(t*60)*.03:0);
+  cam2.position.set(0,1.6,6.2);cam2.lookAt(0,1.05,-5);
+  R3.render(sc2,cam2)}
 
 /* ---------- pantallas ---------- */
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id))}
@@ -383,14 +484,17 @@ $("b-home").onclick=()=>{S.reached=0;save();G=null;$("hud").style.display="none"
 
 
 
-function goHome(){state="home";paused=false;G=null;$("hud").style.display="none";const r=Math.min(S.reached||0,LEVELS.length-1);
+function goHome(){T.on=false;state="home";paused=false;G=null;$("hud").style.display="none";const r=Math.min(S.reached||0,LEVELS.length-1);
   $("b-play").textContent=r>0?`Seguir · Pantalla ${r+1}`:"¡A correr!";$("tip").style.opacity=0;$("b-reset").style.display=r>0?"block":"none";show("s-home")}
-$("b-menu").onclick=e=>{e.stopPropagation();if(state!=="play")return;paused=true;show("s-pause")};
+$("b-menu").onclick=e=>{e.stopPropagation();if(state!=="play"&&state!=="throw")return;paused=true;show("s-pause")};
 $("b-resume").onclick=()=>{show("");paused=false;last=0};
-$("b-restart").onclick=()=>{show("");startLevel(lvlIdx)};
+$("b-restart").onclick=()=>{show("");paused=false;if(state==="throw")tStart();else startLevel(lvlIdx)};
 $("b-tohome").onclick=goHome;
 document.querySelectorAll("[data-home]").forEach(b=>b.onclick=goHome);
 $("b-reset").onclick=()=>{S.reached=0;save();unlockAudio();levelIntro(0)};
+$("b-throw").onclick=()=>{unlockAudio();tStart()};
+$("b-tagain").onclick=()=>tStart();
+document.querySelectorAll("[data-home]").forEach(b=>b.onclick=goHome);
 goHome();
 </script>
 </body>
