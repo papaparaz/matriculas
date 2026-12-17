@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Matrículas · Estadísticas del reto</title>
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #14182b; color: #eef; }
+  main { max-width: 480px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  p.sub { margin: 0 0 20px; color: #9ab; font-size: .9rem; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 10px 6px; border-bottom: 1px solid #2a3150; text-align: left; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; width: 3.5em; }
+  td.bar { width: 45%; }
+  td.bar span { display: block; height: 10px; border-radius: 5px; background: #4caf50; min-width: 2px; }
+  tr.total td { font-weight: bold; border-bottom: none; font-size: 1.1rem; }
+  a { color: #8cf; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Matrícula del día</h1>
+  <p class="sub">Personas que han terminado el reto cada día</p>
+  <table><tbody id="rows"><tr><td>Cargando…</td></tr></tbody></table>
+  <p class="sub" style="margin-top:20px"><a href="./">Volver al juego</a></p>
+</main>
+<script>
+// Solo lectura: usa «get» (no «hit»), así que mirar esta página no cuenta como partida.
+const API = "https://abacus.jasoncameron.dev", NS = "matriculas-reto", BUCKETS = 12, START = "2026-12-15";
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const get = (k) => fetch(`${API}/get/${NS}/${k}`).then((r) => (r.ok ? r.json() : { value: 0 })).then((j) => j.value || 0).catch(() => 0);
+const dayTotal = async (day) => (await Promise.all([...Array(BUCKETS).keys()].map((b) => get(`d${day.replace(/-/g, "")}-b${b}`)))).reduce((a, x) => a + x, 0);
+(async () => {
+  const days = [];
+  for (let d = new Date(START + "T12:00:00"), today = ymd(new Date()); ymd(d) <= today; d.setDate(d.getDate() + 1)) days.push(ymd(d));
+  const totals = await Promise.all(days.map(dayTotal));
+  const max = Math.max(1, ...totals), sum = totals.reduce((a, x) => a + x, 0);
+  const fmt = (day) => new Date(day + "T12:00:00").toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
+  document.getElementById("rows").innerHTML = days.map((day, i) => ({ day, n: totals[i] })).reverse().map(({ day, n }) =>
+    `<tr><td>${fmt(day)}</td><td class="bar"><span style="width:${(n / max) * 100}%"></span></td><td class="n">${n}</td></tr>`).join("") +
+    `<tr class="total"><td>Total</td><td></td><td class="n">${sum}</td></tr>`;
+})();
+</script>
+</body>
+</html>
