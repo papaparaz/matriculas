@@ -1254,7 +1254,8 @@ function shareDuel() {
   let text = `🚗 ${p.digits} ${p.combo}\n${me}: ${game.score} puntos (${game.found.length} ${game.found.length === 1 ? "palabra" : "palabras"}).`;
   if (r) text += ` ${r.name}: ${r.score} puntos.` + (game.score > r.score ? " ¡Te he ganado!" : game.score < r.score ? " Me has ganado... ¡la revancha!" : " ¡Empate!");
   else text += " ¿Me ganas con la misma matrícula?";
-  if (navigator.share) navigator.share({ text, url }).catch(() => { });
+  // El enlace va dentro del texto: algunas apps (WhatsApp en iPhone) pierden el texto si se manda aparte.
+  if (navigator.share) navigator.share({ text: text + "\n" + url }).catch(() => { });
   else if (navigator.clipboard) navigator.clipboard.writeText(text + "\n" + url).then(() => floater("Copiado", "pégalo donde quieras"));
 }
 function shareResult() {
@@ -1272,14 +1273,18 @@ function shareResult() {
   if (navigator.share) navigator.share({ text, url: SITE_URL }).catch(() => { });
   else if (navigator.clipboard) navigator.clipboard.writeText(text + "\n" + SITE_URL).then(() => floater("Copiado", "pégalo donde quieras"));
 }
-function nextTurn() {
+function nextTurn(prev) {
   game.turn = 1 - game.turn;
   game.timeLeft = game.timeTotal; game.lastTick = 0;
   renderTurn();
+  updateHud();
+  setMsg(`${prev ? "¡" + prev + "! " : ""}Ahora le toca a ${game.names[game.turn]}`, "good");
+  floater("Turno de " + escapeHtml(game.names[game.turn]), "", 350);
 }
 function renderTurn() {
   const t = game.turn;
   $("hud-title").innerHTML = `<span class="turn-badge p${t + 1}">Turno de ${escapeHtml(game.names[t])}</span>`;
+  $("input-box").classList.remove("p1", "p2"); $("input-box").classList.add("p" + (t + 1));
 }
 function escapeHtml(x) { return String(x).replace(/[&<>"']/g, (ch) => "&#" + ch.charCodeAt(0) + ";"); }
 // Pantalla «Dos jugadores»
@@ -1287,7 +1292,7 @@ $("duo-secs").textContent = TURN_TIME;
 for (const i of [0, 1]) {
   const inp = $("duo-n" + (i + 1));
   inp.value = save.settings["name" + (i + 1)] || "";
-  inp.addEventListener("change", () => { save.settings["name" + (i + 1)] = inp.value.trim(); persist(); });
+  inp.addEventListener("input", () => { save.settings["name" + (i + 1)] = inp.value.trim(); persist(); });
 }
 $("duo-link").addEventListener("click", () => { sfx.key(); startDuel(duoPlate(), null); });
 $("duo-turns").addEventListener("click", () => { sfx.key(); startTurns(); });
@@ -1357,7 +1362,7 @@ function startGame(cfg) {
   $("hud-title").innerHTML = `<span class="mode-badge m-${game.type}">${MODES[game.type].ico} ${MODES[game.type].name}</span> ` +
     (game.type === "words" ? `<span class="no-overtake" title="Prohibido adelantar">${NO_OVERTAKE_SVG}</span> ` : "") +
     (cfg.origin === "stage" ? `${W.name} · ${cfg.stage + 1}/${STAGES_PER_WORLD}` : cfg.origin === "daily" ? "Matrícula del día" : cfg.origin === "duel" ? (cfg.rival ? "Reto de " + escapeHtml(cfg.rival.name) : "Reto a un amigo") : `Libre · ${W.level}`);
-  if (cfg.origin === "turns") renderTurn();
+  if (cfg.origin === "turns") renderTurn(); else $("input-box").classList.remove("p1", "p2");
   $("found-list").innerHTML = "";
   $("skip-btn").style.display = game.type === "overtake" ? "" : "none";
   updatePlateInfo();
@@ -1368,7 +1373,7 @@ function startGame(cfg) {
   // En «Adelantar», un ejemplo para que se entienda a la primera.
   if (game.type === "overtake") $("msg").insertAdjacentHTML("beforeend",
     `<span class="msg-ex">Ejemplo con <b>P R T</b>: <b>P</b>a<b>RT</b>e, <b>P</b>e<b>R</b>i<b>T</b>o, de<b>P</b>o<b>RT</b>e</span>`);
-  if (cfg.origin === "turns") setMsg(`Por turnos: una palabra cada uno con estas tres consonantes, en este orden. Pierde quien tarde más de ${TURN_TIME} s o repita.`, "info");
+  if (cfg.origin === "turns") setMsg(`Empieza ${cfg.names[0]}. Una palabra cada uno con estas tres consonantes, en este orden. Pierde quien tarde más de ${TURN_TIME} s o repita.`, "info");
   updateHud();
   renderInput();
   // (La tarjeta «Cómo se juega» está desactivada: Pepe prefiere solo el aviso resumido.)
@@ -1461,6 +1466,12 @@ function updateHud() {
   const label = game.type === "words" ? `<b>${n}</b> ${n === 1 ? "palabra" : "palabras"}`
     : game.type === "overtake" ? `<b>${n}</b> ${n === 1 ? "adelantado" : "adelantados"}`
     : `<b>${n}</b>/${total} aparcados`;
+  if (game.origin === "turns") {
+    const c = [0, 1].map((i) => game.found.filter((_, k) => k % 2 === i).length);
+    $("hud-score").textContent = "";
+    $("chip-found").innerHTML = game.names.map((nm, i) => `<span class="turn-badge p${i + 1}">${escapeHtml(nm)}: <b>${c[i]}</b></span>`).join(" ");
+    return;
+  }
   $("chip-found").innerHTML = label +
     (game.origin === "stage" ? ` · <span class="star">${starsText(currentStars())}</span>` : "");
 }
@@ -1838,7 +1849,7 @@ function submitWord() {
   setMsg(`¡${disp.toUpperCase()}!` + (notes.length ? " " + notes.join(" · ") : ""), "good");
   const box = $("input-box");
   box.classList.remove("shake"); box.classList.add("ok");
-  floater(`+${pts}`, rel ? "misma raíz" : shortest ? "¡la más corta!" : proper ? "nombre propio" : "");
+  if (game.origin !== "turns") floater(`+${pts}`, rel ? "misma raíz" : shortest ? "¡la más corta!" : proper ? "nombre propio" : "");
   sfx.ok(); vibrate(25);
 
   const nowStars = currentStars();
@@ -1849,7 +1860,7 @@ function submitWord() {
   if (game.origin === "turns") {
     const commonFound = game.found.filter((f) => !isProper(f.idx)).length;
     if (p.common && commonFound === p.common) setTimeout(() => game && game.running && endGame(true), 600);
-    else nextTurn();
+    else nextTurn(disp.toUpperCase());
   } else if (game.type === "words") {
     // Se acaba antes de tiempo al encontrar todas las palabras del diccionario (los nombres propios son un extra).
     const commonFound = game.found.filter((f) => !isProper(f.idx)).length;

@@ -395,3 +395,6 @@ body.type-parking.mode-game #lot { display: block; }
 .chip { border: 0; border-radius: 999px; background: rgba(20, 24, 43, .7); color: #fff; font: inherit; font-size: 13.5px; font-weight: 600; padding: 8px 13px; white-space: nowrap; }
 .chip:active { filter: brightness(1.2); }
 #home { background: linear-gradient(to bottom, rgba(0,0,0,.18), transparent 25%, transparent 72%, rgba(0,0,0,.45)); }
+#duo .free-item .fi-main, #duo .free-item b { color: #fff; }
+#duo .free-item .fi-main > span { color: #c9cdea; }
+#input-box.p1 { border-color: #2f7de1; } #input-box.p2 { border-color: #f08a24; }
