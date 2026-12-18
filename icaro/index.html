@@ -73,6 +73,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 .pop.go{animation:pop 1.6s ease-out}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-90%) scale(1)}}
 .snd{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);border:0;background:rgba(255,248,230,.9);border-radius:50%;width:42px;height:42px;font-size:20px;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+.sndv{display:none!important}
 </style>
 <link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ícaro"></head>
 <body>
@@ -406,7 +407,7 @@ let vidUnlocked=false;function unlockVideos(){if(vidUnlocked)return;vidUnlocked=
 document.addEventListener("pointerdown",unlockVideos,{capture:true});document.addEventListener("touchend",unlockVideos,{capture:true});
 function prize(id,_img,src,confetti=true){const pz=$(id);if(!pz||!src)return;const im=pz.querySelector("img"),v=pz.querySelector("video");document.querySelectorAll(".prize video").forEach(x=>{if(x!==v)try{x.pause()}catch(e){}});
   const sb=$(id.replace("-pz","-snd"));if(sb){sb.style.display=(MEDIA.sound||[]).includes(src)?"":"none";sb.textContent="🔊 Toca para oír"}
-  if(/\.mp4$/.test(src)){pz.classList.add("vid");if(v.getAttribute("src")!==src)v.src=src;const snd=(MEDIA.sound||[]).includes(src);v.muted=!snd;v.volume=1;v.currentTime=0;v.play().then(()=>{if(sb&&snd)sb.textContent="🔇 Quitar sonido"}).catch(()=>{v.muted=true;v.play().catch(()=>{})})}else{pz.classList.remove("vid");im.src=src}
+  if(/\.mp4$/.test(src)){pz.classList.add("vid");if(v.getAttribute("src")!==src)v.src=src;v.muted=false;v.volume=1;v.currentTime=0;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{});const um=()=>{v.muted=false;v.play().catch(()=>{});document.removeEventListener("pointerdown",um,true)};document.addEventListener("pointerdown",um,true)})}else{pz.classList.remove("vid");im.src=src}
   pz.classList.remove("go");void pz.offsetWidth;pz.classList.add("go");if(!confetti)return;
   for(let i=0;i<26;i++){const c=document.createElement("span");c.className="confetti";c.textContent=["🍋","⭐","🍋","✨"][i%4];c.style.left=(Math.random()*100)+"vw";c.style.animationDuration=(2.2+Math.random()*2)+"s";c.style.animationDelay=(Math.random()*.8)+"s";c.style.fontSize=(18+Math.random()*16)+"px";document.body.appendChild(c);setTimeout(()=>c.remove(),5200)}}
 function finishLevel(){const ratio=G.thrown?G.caught/G.thrown:0;const stars=G.hearts>=3&&ratio>=.7?3:ratio>=.45?2:1;
