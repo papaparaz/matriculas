@@ -38,6 +38,33 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 .sub2{margin-top:auto;margin-bottom:14px;text-align:center;white-space:nowrap;font:700 16px Fredoka,system-ui,sans-serif;color:#fff;background:#2f7d32;border:3px solid #3a1f08;border-radius:999px;padding:4px 18px;align-self:center;box-shadow:0 4px 0 #3a1f08;letter-spacing:.02em}
 .cbtns{width:100%;max-width:380px;align-self:center}
 .btn.big{font-family:"Titan One","Fredoka",sans-serif;letter-spacing:.04em;font-size:30px;padding:16px;box-shadow:0 6px 0 #1f6e2f,0 10px 24px rgba(0,0,0,.25)}
+.prize{position:relative;width:190px;height:228px;margin:-78px auto 10px;z-index:1}
+.prize .rays{position:absolute;left:50%;top:50%;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,216,58,.75) 0 9deg,rgba(255,216,58,0) 9deg 22deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 62%);mask:radial-gradient(circle,#000 18%,transparent 62%);animation:spin 9s linear infinite;z-index:-1}
+.prize .ph{position:absolute;inset:0;border-radius:22px;overflow:hidden;border:6px solid #fff;outline:4px solid #3a1f08;box-shadow:0 10px 0 #3a1f08,0 16px 30px rgba(0,0,0,.35);transform-origin:50% 60%}
+.prize img{width:100%;height:100%;object-fit:cover;display:block}
+.prize .shine{position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 46%,transparent 60%);transform:translateX(-120%)}
+.prize.go .ph{animation:popin .9s cubic-bezier(.2,1.7,.35,1) both,bob 2.6s ease-in-out .9s infinite}
+.prize.go img{animation:kb 6s ease-out both}
+.prize.go .shine{animation:shine 1.1s ease-out .75s both,shine 1.1s ease-out 3.8s both}
+.prize .badge{position:absolute;right:-18px;top:-16px;width:66px;height:66px;border-radius:50%;background:#ffd83a;border:4px solid #3a1f08;display:grid;place-items:center;font:400 15px/1 "Titan One","Fredoka",sans-serif;color:#3a1f08;text-align:center;transform:rotate(14deg);box-shadow:0 4px 0 #3a1f08;opacity:0}
+.prize.go .badge{animation:stamp .5s cubic-bezier(.2,1.8,.4,1) .8s both}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes popin{0%{transform:scale(.2) rotate(-25deg);opacity:0}70%{opacity:1}100%{transform:scale(1) rotate(-4deg);opacity:1}}
+@keyframes bob{0%,100%{transform:rotate(-4deg) translateY(0)}50%{transform:rotate(3deg) translateY(-6px)}}
+@keyframes kb{from{transform:scale(1.25)}to{transform:scale(1.02)}}
+@keyframes shine{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
+@keyframes stamp{0%{opacity:0;transform:scale(2.4) rotate(40deg)}100%{opacity:1;transform:scale(1) rotate(14deg)}}
+.confetti{position:fixed;top:-40px;font-size:26px;pointer-events:none;z-index:50;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+#s-done .card,#s-end .card{overflow:visible;margin-top:60px}
+.prize video{width:100%;height:100%;object-fit:cover;display:none}
+.prize.vid video{display:block}.prize.vid img{display:none}
+.sndv{margin:6px auto 0;display:inline-block;border:3px solid #3a1f08;border-radius:999px;background:#ffd83a;font:700 15px Fredoka,sans-serif;padding:4px 14px;box-shadow:0 3px 0 #3a1f08;cursor:pointer}
+#s-level .card,#s-fail .card{overflow:visible;margin-top:60px}
+.prize video{width:100%;height:100%;object-fit:cover;display:none}
+.prize.vid video{display:block}.prize.vid img{display:none}
+.sndv{margin:6px auto 0;display:inline-block;border:3px solid #3a1f08;border-radius:999px;background:#ffd83a;font:700 15px Fredoka,sans-serif;padding:4px 14px;box-shadow:0 3px 0 #3a1f08;cursor:pointer}
+#s-level .card,#s-fail .card{overflow:visible;margin-top:60px}
 .stars{font-size:34px;letter-spacing:4px;margin:4px 0}
 .stars .off{opacity:.25;filter:grayscale(1)}
 .photo{width:190px;height:190px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 6px;border:6px solid #fff;box-shadow:0 0 0 4px #ffd83a,0 8px 18px rgba(0,0,0,.25)}
@@ -71,6 +98,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 </div>
 
 <div class="screen" id="s-level"><div class="card">
+  <div class="prize" id="lv-pz" style="display:none"><div class="rays"></div><div class="ph"><img alt="Ícaro"><video muted playsinline loop preload="none"></video><i class="shine"></i></div></div>
   <div class="k" id="lv-k">PANTALLA 1 DE 5</div>
   <h2 id="lv-t">El carril</h2>
   <p id="lv-p"></p>
@@ -78,6 +106,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 </div></div>
 
 <div class="screen" id="s-done"><div class="card">
+  <div class="prize" id="dn-pz"><div class="rays"></div><div class="ph"><img id="dn-img" alt="Ícaro"><video muted playsinline loop preload="none"></video><i class="shine"></i></div><div class="badge" id="dn-badge">¡BIEN!</div></div>
   <div class="k" id="dn-k"></div>
   <h2 id="dn-t">¡Bien hecho!</h2>
   <div class="stars" id="dn-s"></div>
@@ -96,6 +125,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 </div></div>
 
 <div class="screen" id="s-fail"><div class="card">
+  <div class="prize" id="f-pz"><div class="ph"><img alt="Ícaro"><video muted playsinline loop preload="none"></video></div></div>
   <h2>¡Uy, Ícaro está agotado!</h2>
   <p>Se ha dado demasiados golpes. Se sacude, bebe un poco de agua y lo vuelve a intentar.</p>
   <button class="btn" id="b-again">Otra vez</button>
@@ -103,6 +133,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 </div></div>
 
 <div class="screen" id="s-end" style="background:none;align-items:flex-end;padding-bottom:calc(env(safe-area-inset-bottom) + 20px)"><div class="card">
+  <div class="prize" id="end-pz"><div class="rays"></div><div class="ph"><img id="end-img" alt="Ícaro"><video playsinline loop preload="none"></video><i class="shine"></i></div><div class="badge">¡LO<br>LOGRÓ!</div></div>
   <h2>¡Ícaro ha llegado a casa!</h2>
   <p id="end-p"></p>
   <button class="btn" id="b-home">Jugar otra vez</button>
@@ -342,7 +373,7 @@ function step(dt){G.t+=dt;const L=G.L;if(G.done)G.speed*=Math.pow(.12,dt);
   G.items=G.items.filter(it=>{const keep=!it.gone&&it.at+(it.len||0)-G.dist>-6;if(!keep)scene.remove(it.m);return keep});
   for(const p of G.parts){p.v.y-=12*dt;p.m.position.addScaledVector(p.v,dt);p.m.position.z+=sp*dt*.5;p.life-=dt;p.m.material.opacity=Math.max(0,p.life/.7)}G.parts=G.parts.filter(p=>{if(p.life<=0){scene.remove(p.m);return false}return true});
   updHud();
-  if(G.hearts<=0&&state==="play"){state="fail";setTimeout(()=>show("s-fail"),600)}
+  if(G.hearts<=0&&state==="play"){state="fail";setTimeout(()=>{show("s-fail");prize("f-pz",0,MEDIA.tired,false)},600)}
   if(!G.done&&G.dist>=L.len){G.done=true;if(lvlIdx===LEVELS.length-1){homeM=makeHome();homeM.position.set(0,0,-14);homeM.rotation.y=Math.PI;scene.add(homeM)}setTimeout(()=>finishLevel(),lvlIdx===LEVELS.length-1?2800:1300)}
   if(homeM)homeM.position.z=Math.min(-5.5,homeM.position.z+sp*dt);
 }
@@ -364,16 +395,22 @@ requestAnimationFrame(loop);
 
 /* ---------- pantallas ---------- */
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id))}
-function levelIntro(i){lvlIdx=i;$("lv-k").textContent=`PANTALLA ${i+1} DE ${LEVELS.length}`;$("lv-t").textContent=LEVELS[i].t;$("lv-p").textContent=LEVELS[i].p;show("s-level");state="intro"}
+function levelIntro(i){const lp=$("lv-pz");if(lp){if(i===0&&MEDIA.intro){lp.style.display="";setTimeout(()=>prize("lv-pz",0,MEDIA.intro,false),30)}else lp.style.display="none"}lvlIdx=i;$("lv-k").textContent=`PANTALLA ${i+1} DE ${LEVELS.length}`;$("lv-t").textContent=LEVELS[i].t;$("lv-p").textContent=LEVELS[i].p;show("s-level");state="intro"}
+const MEDIA={"intro": null, "levels": ["media/limon.jpg", "media/sombrero.jpg", "media/icaro-carril.mp4", "media/icaro-cerca.mp4"], "final": "media/sentado.jpg", "tired": "media/orejas.jpg"};
+const PREMIOS=MEDIA.levels.concat([MEDIA.final]);
+function prize(id,_img,src,confetti=true){const pz=$(id);if(!pz||!src)return;const im=pz.querySelector("img"),v=pz.querySelector("video");document.querySelectorAll(".prize video").forEach(x=>{if(x!==v)try{x.pause()}catch(e){}});
+  if(/\.mp4$/.test(src)){pz.classList.add("vid");if(v.getAttribute("src")!==src)v.src=src;v.muted=v.muted!==false?true:v.muted;v.currentTime=0;v.play().catch(()=>{})}else{pz.classList.remove("vid");im.src=src}
+  pz.classList.remove("go");void pz.offsetWidth;pz.classList.add("go");if(!confetti)return;
+  for(let i=0;i<26;i++){const c=document.createElement("span");c.className="confetti";c.textContent=["🍋","⭐","🍋","✨"][i%4];c.style.left=(Math.random()*100)+"vw";c.style.animationDuration=(2.2+Math.random()*2)+"s";c.style.animationDelay=(Math.random()*.8)+"s";c.style.fontSize=(18+Math.random()*16)+"px";document.body.appendChild(c);setTimeout(()=>c.remove(),5200)}}
 function finishLevel(){const ratio=G.thrown?G.caught/G.thrown:0;const stars=G.hearts>=3&&ratio>=.7?3:ratio>=.45?2:1;
   const k=lvlIdx;S.best[k]=Math.max(S.best[k]||0,stars);S.reached=Math.max(S.reached||0,k+1);save();
   if(k===LEVELS.length-1){state="end";sfx.home();const total=Object.values(S.best).reduce((a,b)=>a+b,0);
     $("end-p").textContent=`Con un limón en la boca y moviendo la cola. ${total} de ${LEVELS.length*3} estrellas.`;
-    setTimeout(()=>show("s-end"),1800);return}
+    setTimeout(()=>{show("s-end");prize("end-pz","end-img",PREMIOS[4])},1800);return}
   sfx.win();state="done";$("dn-k").textContent=`PANTALLA ${k+1} SUPERADA`;$("dn-t").textContent=["¡Buen comienzo!","¡Qué olfato!","¡Seco y feliz!","¡Campeón!"][k]||"¡Bien hecho!";
   $("dn-s").innerHTML=[1,2,3].map(n=>`<span class="${n<=stars?"":"off"}">⭐</span>`).join("");
   $("dn-p").textContent=`Ícaro ha atrapado ${G.caught} limones.`+(stars<3?" Para 3 estrellas, coge casi todos sin chocarte con nada.":"");
-  show("s-done")}
+  show("s-done");$("dn-badge").innerHTML=["¡BIEN!","¡GUAU!","¡CRACK!","¡OLÉ!"][k]||"¡BIEN!";prize("dn-pz","dn-img",PREMIOS[k%4])}
 $("b-play").onclick=()=>{unlockAudio();levelIntro(Math.min(S.reached||0,LEVELS.length-1))};
 $("b-go").onclick=()=>{show("");startLevel(lvlIdx)};
 $("b-next").onclick=()=>levelIntro(lvlIdx+1);
