@@ -1252,11 +1252,24 @@ function shareDuel() {
   const q = new URLSearchParams({ c: p.combo, d: p.digits, p: game.score, n: game.found.length, de: me });
   const url = SITE_URL + "?" + q.toString();
   let text = `🚗 ${p.digits} ${p.combo}\n${me}: ${game.score} puntos (${game.found.length} ${game.found.length === 1 ? "palabra" : "palabras"}).`;
-  if (r) text += ` ${r.name}: ${r.score} puntos.` + (game.score > r.score ? " ¡Te he ganado!" : game.score < r.score ? " Me has ganado... ¡la revancha!" : " ¡Empate!");
+  if (r && r.score !== null) text += ` ${r.name}: ${r.score} puntos.` + (game.score > r.score ? " ¡Te he ganado!" : game.score < r.score ? " Me has ganado... ¡la revancha!" : " ¡Empate!");
   else text += " ¿Me ganas con la misma matrícula?";
-  // El enlace va dentro del texto: algunas apps (WhatsApp en iPhone) pierden el texto si se manda aparte.
-  if (navigator.share) navigator.share({ text: text + "\n" + url }).catch(() => { });
-  else if (navigator.clipboard) navigator.clipboard.writeText(text + "\n" + url).then(() => floater("Copiado", "pégalo donde quieras"));
+  shareLink(text + "\n" + url);
+}
+// Abre el menú de compartir del móvil (WhatsApp, etc.). Sin él, abre WhatsApp directamente.
+// El enlace va dentro del texto: WhatsApp en iPhone pierde el texto si se manda aparte.
+function shareLink(text) {
+  if (navigator.share) return navigator.share({ text }).catch(() => { });
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
+  return Promise.resolve();
+}
+// «Reta a un amigo»: primero se manda el enlace con la matrícula y luego se juega la misma.
+function sendChallenge() {
+  const plate = duoPlate(), me = duoName(0);
+  const url = SITE_URL + "?" + new URLSearchParams({ c: plate.combo, d: plate.digits, de: me }).toString();
+  const text = `🚗 ${me} te reta a Matrículas con la matrícula ${plate.digits} ${plate.combo}. ¿Quién forma más palabras? Juega aquí:`;
+  track("duelo-enlace", "Reto enviado");
+  shareLink(text + "\n" + url).then(() => startDuel(plate, null));
 }
 function shareResult() {
   const g = game, b = g.brag;
@@ -1294,7 +1307,7 @@ for (const i of [0, 1]) {
   inp.value = save.settings["name" + (i + 1)] || "";
   inp.addEventListener("input", () => { save.settings["name" + (i + 1)] = inp.value.trim(); persist(); });
 }
-$("duo-link").addEventListener("click", () => { sfx.key(); startDuel(duoPlate(), null); });
+$("duo-link").addEventListener("click", () => { sfx.key(); sendChallenge(); });
 $("duo-turns").addEventListener("click", () => { sfx.key(); startTurns(); });
 // Reto recibido: ?c=PRT&d=1234&p=85&n=7&de=Ana
 let incomingDuel = null;
@@ -1304,7 +1317,7 @@ let incomingDuel = null;
     if (c.length !== 3 || ![...c].every((ch) => ch in LETTER_INDEX)) return;
     incomingDuel = {
       plate: { combo: c, digits: /^\d{4}$/.test(q.get("d")) ? q.get("d") : "0000" },
-      rival: { name: (q.get("de") || "Tu amigo").slice(0, 14), score: parseInt(q.get("p"), 10) || 0, n: parseInt(q.get("n"), 10) || 0 },
+      rival: { name: (q.get("de") || "Tu amigo").slice(0, 14), score: q.has("p") ? parseInt(q.get("p"), 10) || 0 : null, n: parseInt(q.get("n"), 10) || 0 },
     };
     history.replaceState(null, "", location.pathname);
   } catch (e) { }
@@ -1313,7 +1326,8 @@ function showIncomingDuel() {
   if (!incomingDuel) return;
   const { plate, rival } = incomingDuel;
   $("duel-in-text").innerHTML = `<b>${escapeHtml(rival.name)}</b> te reta con esta matrícula:<br>${miniPlate(plate)}` +
-    `Ha sacado <b>${rival.score} puntos</b> (${rival.n} ${rival.n === 1 ? "palabra" : "palabras"}).<br>¿Le ganas?`;
+    (rival.score === null ? "¿Cuántos puntos sacas? Al terminar, mándale tu resultado."
+      : `Ha sacado <b>${rival.score} puntos</b> (${rival.n} ${rival.n === 1 ? "palabra" : "palabras"}).<br>¿Le ganas?`);
   $("duel-in").classList.add("active");
 }
 $("duel-in-no").addEventListener("click", () => $("duel-in").classList.remove("active"));
@@ -2276,7 +2290,7 @@ function showResults({ stars, record, unlockMsg, allFound }) {
     const need = total ? Math.min(thr, total) : thr;
     sub += ` · Necesitas ${need} para pasar`;
   }
-  if (g.origin === "duel" && g.rival) {
+  if (g.origin === "duel" && g.rival && g.rival.score !== null) {
     const r = g.rival;
     sub = (g.score > r.score ? "¡Ganas! " : g.score < r.score ? "Gana " + r.name + ". " : "¡Empate! ") +
       `${r.name}: ${r.score} puntos · tú: ${g.score} · ` + sub;
@@ -2298,7 +2312,7 @@ function showResults({ stars, record, unlockMsg, allFound }) {
   else renderPlateSolutions();
 
   $("res-share").style.display = g.origin === "daily" || g.origin === "duel" || g.brag ? "" : "none";
-  $("res-share").textContent = g.origin === "duel" ? (g.rival ? "Responder" : "Retar") : "Compartir";
+  $("res-share").textContent = g.origin === "duel" ? "Enviar mis puntos" : "Compartir";
   $("res-retry").style.display = g.origin === "daily" || g.origin === "duel" ? "none" : "";
   $("res-retry").textContent = g.origin === "turns" ? "Revancha" : "Otra vez";
   const next = $("res-next");
