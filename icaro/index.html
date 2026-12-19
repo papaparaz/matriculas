@@ -403,7 +403,7 @@ const MEDIA={"intros":[],"levels":["media/limon.jpg","media/sombrero.jpg","media
 const PREMIOS=MEDIA.levels.concat([MEDIA.final]);
 ["dn","end"].forEach(k=>{const b=$(k+"-snd");if(b)b.onclick=()=>{const v=$(k+"-pz").querySelector("video");v.muted=!v.muted;v.play().catch(()=>{});b.textContent=v.muted?"🔊 Toca para oír":"🔇 Quitar sonido"}});
 
-let vidUnlocked=false;function unlockVideos(){if(vidUnlocked)return;vidUnlocked=true;document.querySelectorAll(".prize video").forEach(v=>{try{if(!v.getAttribute("src"))v.src=(MEDIA.sound&&MEDIA.sound[0])||"";v.muted=false;const p=v.play();if(p)p.then(()=>{v.pause();v.currentTime=0}).catch(()=>{})}catch(e){}})}
+let vidUnlocked=false;function unlockVideos(){if(vidUnlocked)return;vidUnlocked=true;document.querySelectorAll(".prize video").forEach(v=>{try{if(!v.getAttribute("src"))v.src="media/silencio.mp4";v.muted=false;const p=v.play();if(p)p.then(()=>{v.pause();v.currentTime=0}).catch(()=>{})}catch(e){}})}
 document.addEventListener("pointerdown",unlockVideos,{capture:true});document.addEventListener("touchend",unlockVideos,{capture:true});
 function prize(id,_img,src,confetti=true){const pz=$(id);if(!pz||!src)return;const im=pz.querySelector("img"),v=pz.querySelector("video");document.querySelectorAll(".prize video").forEach(x=>{if(x!==v)try{x.pause()}catch(e){}});
   const sb=$(id.replace("-pz","-snd"));if(sb){sb.style.display=(MEDIA.sound||[]).includes(src)?"":"none";sb.textContent="🔊 Toca para oír"}
