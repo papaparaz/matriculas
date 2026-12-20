@@ -13,7 +13,16 @@
 <meta name="apple-mobile-web-app-title" content="Matrículas">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css">
+<!-- Versión: al publicar un cambio, subir este número aquí y en version.txt. Si el móvil tiene una copia vieja guardada, se recarga sola. -->
+<script>window.APP_VERSION = "20261220b";
+fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (v) {
+  v = v.trim();
+  if (v && v !== window.APP_VERSION && sessionStorage.getItem("reloadedFor") !== v) {
+    sessionStorage.setItem("reloadedFor", v);
+    var u = new URL(location.href); u.searchParams.set("v", v); location.replace(u.toString());
+  }
+}).catch(function () { });</script>
+<link rel="stylesheet" href="style.css?v=20261220b">
 </head>
 <body>
 <div id="app">
@@ -287,9 +296,9 @@
 
   <div id="loading">Cargando diccionario…</div>
 </div>
-<script src="words.js"></script>
-<script src="freq.js"></script>
-<script src="game.js"></script>
+<script src="words.js?v=20261220b"></script>
+<script src="freq.js?v=20261220b"></script>
+<script src="game.js?v=20261220b"></script>
 <!-- Estadísticas anónimas de visitas y partidas (GoatCounter: sin cookies ni datos personales) -->
 <script data-goatcounter="https://matriculas.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
