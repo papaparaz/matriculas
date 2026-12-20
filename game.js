@@ -1727,8 +1727,9 @@ $("skip-btn").addEventListener("click", () => {
 
 /* ---------- Teclado ---------- */
 
-// Borrar arriba a la derecha (al final de la primera fila) y «aceptar» abajo a la derecha.
-const KB_ROWS = ["QWERTYUIOP<", "ASDFGHJKLÑ", "ZXCVBNM>"];
+// Teclado al estilo del iPhone / WhatsApp: letras que ocupan todo el ancho, borrar al final de la
+// tercera fila y una barra ancha abajo para aceptar la palabra.
+const KB_ROWS = ["QWERTYUIOP", "ASDFGHJKLÑ", "_ZXCVBNM<", ">"];
 function renderKeyboard() {
   const kb = $("keyboard");
   kb.innerHTML = "";
@@ -1737,10 +1738,11 @@ function renderKeyboard() {
     const r = document.createElement("div");
     r.className = "kb-row";
     for (const ch of row) {
+      if (ch === "_") { const sp = document.createElement("span"); sp.className = "kb-gap"; r.appendChild(sp); continue; }
       const k = document.createElement("button");
       k.className = "key";
-      if (ch === "<") { k.classList.add("wide"); k.textContent = "⌫"; k.dataset.k = "back"; }
-      else if (ch === ">") { k.classList.add("wide", "enter"); k.textContent = "✓"; k.dataset.k = "enter"; }
+      if (ch === "<") { k.classList.add("wide", "func"); k.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M11 9l6 6M17 9l-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'; k.dataset.k = "back"; k.setAttribute("aria-label", "Borrar"); }
+      else if (ch === ">") { k.classList.add("enter"); k.textContent = "✓ Aceptar"; k.dataset.k = "enter"; }
       else { k.textContent = ch; k.dataset.k = ch; if (plate.includes(ch)) k.classList.add("plate"); }
       r.appendChild(k);
     }
