@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c2c2e"/>
+      <stop offset="1" stop-color="#161618"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- open book -->
+  <path d="M256 150 C214 120 156 112 92 120 V376 C156 368 214 376 256 406 Z" fill="#f4efe4"/>
+  <path d="M256 150 C298 120 356 112 420 120 V376 C356 368 298 376 256 406 Z" fill="#e6dfd0"/>
+  <!-- staff lines on the left page -->
+  <g stroke="#b9b1a0" stroke-width="7" stroke-linecap="round">
+    <path d="M122 184 C160 180 200 184 232 196"/>
+    <path d="M122 226 C160 222 200 226 232 238"/>
+    <path d="M122 268 C160 264 200 268 232 280"/>
+    <path d="M122 310 C160 306 200 310 232 322"/>
+  </g>
+  <!-- flat sign on the right page -->
+  <path fill-rule="evenodd" fill="#ff9f0a" d="M292 138 H322 V268 C350 246 392 252 392 290 C392 324 352 350 292 380 Z M322 302 V344 C350 328 364 312 362 294 C360 274 338 278 322 302 Z"/>
+</svg>
