@@ -1249,7 +1249,7 @@ function startTurns() {
 }
 function shareDuel() {
   const p = game.plates[0], me = duoName(0), r = game.rival;
-  const q = new URLSearchParams({ c: p.combo, d: p.digits, p: game.score, n: game.found.length, de: me });
+  const q = new URLSearchParams({ m: encodePlate(p), p: game.score, n: game.found.length, de: me });
   const url = SITE_URL + "?" + q.toString();
   let text = `🚗 ${p.digits} ${p.combo}\n${me}: ${game.score} puntos (${game.found.length} ${game.found.length === 1 ? "palabra" : "palabras"}).`;
   if (r && r.score !== null) text += ` ${r.name}: ${r.score} puntos.` + (game.score > r.score ? " ¡Te he ganado!" : game.score < r.score ? " Me has ganado... ¡la revancha!" : " ¡Empate!");
@@ -1267,15 +1267,24 @@ function shareLink(text) {
 // La partida no empieza hasta que el amigo abre el enlace y acepta: lo sabemos por un contador anónimo
 // (abacus, el mismo servicio que la comparación del reto diario) con una clave única para cada reto.
 let duelWait = null;
+// La matrícula va disfrazada en el enlace (m=...) para que nadie la vea antes de jugar.
+const encodePlate = (p) => ((comboIndex(p.combo) * 10000 + Number(p.digits)) * 7919 + 12345).toString(36);
+function decodePlate(m) {
+  const v = parseInt(m, 36) - 12345;
+  if (!(v >= 0) || v % 7919) return null;
+  const x = v / 7919, i = Math.floor(x / 10000);
+  if (i >= 8000) return null;
+  return { combo: comboFromIndex(i), digits: String(x % 10000).padStart(4, "0") };
+}
 const duelKey = (id) => `${RANK_API}/%s/${RANK_NS}/duelo-${id}`;
 function sendChallenge() {
   const plate = duoPlate(), me = duoName(0), id = Math.random().toString(36).slice(2, 10);
-  const url = SITE_URL + "?" + new URLSearchParams({ c: plate.combo, d: plate.digits, de: me, r: id }).toString();
-  const text = `🚗 ${me} te reta a Matrículas con la matrícula ${plate.digits} ${plate.combo}. ¿Quién forma más palabras? Juega aquí:`;
+  const url = SITE_URL + "?" + new URLSearchParams({ m: encodePlate(plate), de: me, r: id }).toString();
+  const text = `🚗 ${me} te reta a Matrículas: la misma matrícula para los dos, sorpresa hasta que empecemos. ¿Quién forma más palabras? Juega aquí:`;
   track("duelo-enlace", "Reto enviado");
   stopDuelWait();
   duelWait = { plate, id, msg: text + "\n" + url, timer: null };
-  $("duel-wait-text").innerHTML = `Reto enviado con la matrícula:<br>${miniPlate(plate)}⏳ Esperando a que tu amigo abra el enlace y acepte…<br><small>La partida empezará sola en cuanto lo haga.</small>`;
+  $("duel-wait-text").innerHTML = `Reto enviado. La matrícula la veréis los dos al empezar.<br><br>⏳ Esperando a que tu amigo abra el enlace y acepte…<br><small>La partida empezará sola en cuanto lo haga.</small>`;
   $("duel-wait").classList.add("active");
   shareLink(duelWait.msg);
   duelWait.timer = setInterval(pollDuel, 3000);
@@ -1352,9 +1361,12 @@ let incomingDuel = null;
 (function readDuelLink() {
   try {
     const q = new URLSearchParams(location.search), c = (q.get("c") || "").toUpperCase();
-    if (c.length !== 3 || ![...c].every((ch) => ch in LETTER_INDEX)) return;
+    let plate = q.has("m") ? decodePlate(q.get("m")) : null;
+    if (!plate && c.length === 3 && [...c].every((ch) => ch in LETTER_INDEX))
+      plate = { combo: c, digits: /^\d{4}$/.test(q.get("d")) ? q.get("d") : "0000" };
+    if (!plate) return;
     incomingDuel = {
-      plate: { combo: c, digits: /^\d{4}$/.test(q.get("d")) ? q.get("d") : "0000" },
+      plate,
       rival: { name: (q.get("de") || "Tu amigo").slice(0, 14), score: q.has("p") ? parseInt(q.get("p"), 10) || 0 : null,
       id: /^[a-z0-9]{4,12}$/.test(q.get("r") || "") ? q.get("r") : null, n: parseInt(q.get("n"), 10) || 0 },
     };
@@ -1364,9 +1376,9 @@ let incomingDuel = null;
 function showIncomingDuel() {
   if (!incomingDuel) return;
   const { plate, rival } = incomingDuel;
-  $("duel-in-text").innerHTML = `<b>${escapeHtml(rival.name)}</b> te reta con esta matrícula:<br>${miniPlate(plate)}` +
-    (rival.score === null ? "¿Cuántos puntos sacas? Al terminar, mándale tu resultado."
-      : `Ha sacado <b>${rival.score} puntos</b> (${rival.n} ${rival.n === 1 ? "palabra" : "palabras"}).<br>¿Le ganas?`);
+  $("duel-in-text").innerHTML = `<b>${escapeHtml(rival.name)}</b> te reta ` + (rival.score === null
+    ? "a Matrículas. La matrícula saldrá al aceptar, a la vez para los dos.<br>¿Cuántos puntos sacas?"
+    : `con esta matrícula:<br>${miniPlate(plate)}Ha sacado <b>${rival.score} puntos</b> (${rival.n} ${rival.n === 1 ? "palabra" : "palabras"}).<br>¿Le ganas?`);
   $("duel-in").classList.add("active");
 }
 $("duel-in-no").addEventListener("click", () => $("duel-in").classList.remove("active"));
