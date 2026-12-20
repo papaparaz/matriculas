@@ -1260,8 +1260,13 @@ function shareDuel() {
 // El enlace va dentro del texto: WhatsApp en iPhone pierde el texto si se manda aparte.
 function shareLink(text) {
   if (navigator.share) return navigator.share({ text }).catch(() => { });
-  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
+  sendWhatsApp(text);
   return Promise.resolve();
+}
+// Abre la app de WhatsApp con el mensaje escrito: se elige el amigo y se pulsa Enviar.
+// (Desde el menú de compartir del iPhone, WhatsApp a veces no lo manda hasta que se abre la app.)
+function sendWhatsApp(text) {
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
 }
 // «Reta a un amigo»: primero se manda el enlace con la matrícula y luego se juega la misma.
 // La partida no empieza hasta que el amigo abre el enlace y acepta: lo sabemos por un contador anónimo
@@ -1286,7 +1291,7 @@ function sendChallenge() {
   duelWait = { plate, id, msg: text + "\n" + url, timer: null };
   $("duel-wait-text").innerHTML = `Reto enviado. La matrícula la veréis los dos al empezar.<br><br>⏳ Esperando a que tu amigo abra el enlace y acepte…<br><small>La partida empezará sola en cuanto lo haga.</small>`;
   $("duel-wait").classList.add("active");
-  shareLink(duelWait.msg);
+  sendWhatsApp(duelWait.msg);
   duelWait.timer = setInterval(pollDuel, 3000);
 }
 function pollDuel() {
@@ -1316,7 +1321,8 @@ function stopDuelWait() {
   $("duel-wait").classList.remove("active");
 }
 $("duel-wait-no").addEventListener("click", () => { sfx.key(); stopDuelWait(); });
-$("duel-wait-resend").addEventListener("click", () => { if (duelWait) shareLink(duelWait.msg); });
+$("duel-wait-resend").addEventListener("click", () => { if (duelWait) sendWhatsApp(duelWait.msg); });
+$("duel-wait-other").addEventListener("click", () => { if (duelWait) shareLink(duelWait.msg); });
 $("duel-wait-go").addEventListener("click", () => { const p = duelWait && duelWait.plate; stopDuelWait(); if (p) startDuel(p, null); });
 function shareResult() {
   const g = game, b = g.brag;
@@ -2368,8 +2374,8 @@ function showResults({ stars, record, unlockMsg, allFound }) {
 
   $("res-share").style.display = g.origin === "daily" || g.origin === "duel" || g.brag ? "" : "none";
   $("res-share").textContent = g.origin === "duel" ? "Enviar mis puntos" : "Compartir";
-  $("res-retry").style.display = g.origin === "daily" || g.origin === "duel" ? "none" : "";
-  $("res-retry").textContent = g.origin === "turns" ? "Revancha" : "Otra vez";
+  $("res-retry").style.display = g.origin === "daily" ? "none" : "";
+  $("res-retry").textContent = g.origin === "turns" ? "Revancha" : g.origin === "duel" ? "Jugar otra vez" : "Otra vez";
   const next = $("res-next");
   if (g.origin === "daily" || g.origin === "duel" || g.origin === "turns") next.style.display = "none";
   else if (g.origin === "free") { next.textContent = "Otra"; next.style.display = ""; }
@@ -2511,6 +2517,7 @@ $("daily-btn").addEventListener("click", () => {
   startDaily();
 });
 $("res-retry").addEventListener("click", () => {
+  if (game.origin === "duel") { $("results").classList.remove("active"); show("duo"); return sendChallenge(); }
   if (game.origin === "turns") return startTurns();
   if (game.origin === "stage") startStage(game.world, game.stage); else startFree(game.world, []);
 });
