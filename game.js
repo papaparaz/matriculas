@@ -1264,13 +1264,51 @@ function shareLink(text) {
   return Promise.resolve();
 }
 // «Reta a un amigo»: primero se manda el enlace con la matrícula y luego se juega la misma.
+// La partida no empieza hasta que el amigo abre el enlace y acepta: lo sabemos por un contador anónimo
+// (abacus, el mismo servicio que la comparación del reto diario) con una clave única para cada reto.
+let duelWait = null;
+const duelKey = (id) => `${RANK_API}/%s/${RANK_NS}/duelo-${id}`;
 function sendChallenge() {
-  const plate = duoPlate(), me = duoName(0);
-  const url = SITE_URL + "?" + new URLSearchParams({ c: plate.combo, d: plate.digits, de: me }).toString();
+  const plate = duoPlate(), me = duoName(0), id = Math.random().toString(36).slice(2, 10);
+  const url = SITE_URL + "?" + new URLSearchParams({ c: plate.combo, d: plate.digits, de: me, r: id }).toString();
   const text = `🚗 ${me} te reta a Matrículas con la matrícula ${plate.digits} ${plate.combo}. ¿Quién forma más palabras? Juega aquí:`;
   track("duelo-enlace", "Reto enviado");
-  shareLink(text + "\n" + url).then(() => startDuel(plate, null));
+  stopDuelWait();
+  duelWait = { plate, id, msg: text + "\n" + url, timer: null };
+  $("duel-wait-text").innerHTML = `Reto enviado con la matrícula:<br>${miniPlate(plate)}⏳ Esperando a que tu amigo abra el enlace y acepte…<br><small>La partida empezará sola en cuanto lo haga.</small>`;
+  $("duel-wait").classList.add("active");
+  shareLink(duelWait.msg);
+  duelWait.timer = setInterval(pollDuel, 3000);
 }
+function pollDuel() {
+  const w = duelWait;
+  if (!w || w.busy) return;
+  w.busy = true;
+  fetch(duelKey(w.id).replace("%s", "get"), { cache: "no-store" }).then((r) => (r.ok ? r.json() : { value: 0 }))
+    .then((j) => { if (duelWait === w && j.value > 0) duelReady(); }).catch(() => { }).finally(() => { w.busy = false; });
+}
+function duelReady() {
+  const plate = duelWait.plate;
+  stopDuelWait();
+  $("duel-wait-text").innerHTML = `✅ ¡Tu amigo ha aceptado el reto!<br><b id="duel-count" style="font-size:40px">3</b>`;
+  $("duel-wait").classList.add("active");
+  let n = 3;
+  const t = setInterval(() => {
+    n--;
+    if (n > 0) { $("duel-count").textContent = n; sfx.key(); return; }
+    clearInterval(t);
+    $("duel-wait").classList.remove("active");
+    startDuel(plate, null);
+  }, 1000);
+}
+function stopDuelWait() {
+  if (duelWait) clearInterval(duelWait.timer);
+  duelWait = null;
+  $("duel-wait").classList.remove("active");
+}
+$("duel-wait-no").addEventListener("click", () => { sfx.key(); stopDuelWait(); });
+$("duel-wait-resend").addEventListener("click", () => { if (duelWait) shareLink(duelWait.msg); });
+$("duel-wait-go").addEventListener("click", () => { const p = duelWait && duelWait.plate; stopDuelWait(); if (p) startDuel(p, null); });
 function shareResult() {
   const g = game, b = g.brag;
   if (!b) return;
@@ -1317,7 +1355,8 @@ let incomingDuel = null;
     if (c.length !== 3 || ![...c].every((ch) => ch in LETTER_INDEX)) return;
     incomingDuel = {
       plate: { combo: c, digits: /^\d{4}$/.test(q.get("d")) ? q.get("d") : "0000" },
-      rival: { name: (q.get("de") || "Tu amigo").slice(0, 14), score: q.has("p") ? parseInt(q.get("p"), 10) || 0 : null, n: parseInt(q.get("n"), 10) || 0 },
+      rival: { name: (q.get("de") || "Tu amigo").slice(0, 14), score: q.has("p") ? parseInt(q.get("p"), 10) || 0 : null,
+      id: /^[a-z0-9]{4,12}$/.test(q.get("r") || "") ? q.get("r") : null, n: parseInt(q.get("n"), 10) || 0 },
     };
     history.replaceState(null, "", location.pathname);
   } catch (e) { }
@@ -1333,6 +1372,8 @@ function showIncomingDuel() {
 $("duel-in-no").addEventListener("click", () => $("duel-in").classList.remove("active"));
 $("duel-in-go").addEventListener("click", () => {
   $("duel-in").classList.remove("active");
+  // Avisa a quien mandó el reto de que ya puede empezar.
+  if (incomingDuel.rival.id) fetch(duelKey(incomingDuel.rival.id).replace("%s", "hit"), { cache: "no-store" }).catch(() => { });
   startDuel(incomingDuel.plate, incomingDuel.rival);
 });
 
