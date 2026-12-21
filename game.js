@@ -1240,10 +1240,11 @@ function duoPlate() {
   return { combo: comboFromIndex(pool[Math.floor(Math.random() * pool.length)]), digits: randomDigits(Math.random) };
 }
 // Un reto se juega al mejor de 3 rondas, cada una con una matrícula distinta.
-// Al acabar cada ronda, cada uno publica sus puntos y sus palabras en un canal anónimo de ntfy.sh
-// (gratis, sin cuenta) con la clave del reto, y el otro las lee para comparar.
+// Al acabar cada ronda, cada uno guarda sus puntos y sus palabras en contadores anónimos de abacus
+// (el mismo servicio que la espera del reto) y el otro los lee para comparar. Como un contador solo
+// guarda un número, las palabras van como su posición en la lista de soluciones, 4 por contador.
 const DUEL_ROUNDS = 3;
-const DUEL_FEED = "https://ntfy.sh/matriculas-duelo-";
+const DUEL_MAX_WORDS = 40;
 let duel = null; // { id, me: "a" (reta) | "b" (acepta), rival: { name }, plates, round, mine: [], theirs: [] }
 function duelPlates() {
   const out = [];
@@ -1253,7 +1254,7 @@ function duelPlates() {
 function startDuel(d) {
   track("duelo-enlace", d.me === "b" ? "Reto aceptado" : "Reto creado");
   duelStopPoll();
-  duel = Object.assign(d, { round: 0, mine: [], theirs: [], counted: false });
+  duel = Object.assign(d, { round: 0, mine: [], theirs: [], solsOf: [], counted: false, nameKnown: d.me === "b" });
   // Enlace antiguo con los puntos del otro: una sola ronda contra ese resultado.
   if (d.oldScore) duel.theirs[0] = { score: d.oldScore.score, n: d.oldScore.n, words: null };
   startDuelRound();
@@ -1265,37 +1266,54 @@ function duelTitle() {
   const who = duel.me === "b" ? "Reto de " + escapeHtml(duel.rival.name) : "Reto a " + escapeHtml(duel.rival.name);
   return who + (duel.plates.length > 1 ? ` · Ronda ${duel.round + 1}/${duel.plates.length}` : "");
 }
+const duelCell = (k) => `${RANK_API}/%s/${RANK_NS}/duelo-${duel.id}-${k}`;
+const duelWrite = (k, v) => fetch(duelCell(k).replace("%s", "create") + "?initializer=" + v, { cache: "no-store" }).catch(() => { });
+const duelRead = (id, k) => fetch(`${RANK_API}/get/${RANK_NS}/duelo-${id}-${k}`, { cache: "no-store" })
+  .then((r) => (r.ok ? r.json() : null)).then((j) => (j && typeof j.value === "number" ? j.value : null));
 function duelPublish(r) {
   if (!duel.id) return;
-  const m = duel.mine[r];
-  const body = JSON.stringify({ w: duel.me, nm: duoName(0), r, s: m.score, n: m.words.length, x: m.words.slice(0, 150) });
-  const id = duel.id;
-  // Si el navegador no deja mandarlo así, se manda como una imagen (petición sencilla que siempre sale).
-  fetch(DUEL_FEED + id, { method: "POST", body }).catch(() => { new Image().src = DUEL_FEED + id + "/publish?message=" + encodeURIComponent(body); });
+  const m = duel.mine[r], sols = duel.solsOf[r];
+  const pos = m.words.map((w) => sols.findIndex((i) => NORMS[i] === w)).filter((x) => x >= 0 && x < 8192).slice(0, DUEL_MAX_WORDS);
+  const cells = [];
+  for (let k = 0; k < pos.length; k += 4) cells.push(pos.slice(k, k + 4).reduce((v, x, j) => v + (x + 1) * 8192 ** j, 0));
+  const writes = cells.map((v, k) => duelWrite(`${duel.me}${r}-${k}`, v));
+  // El nombre del que acepta (para que el que reta sepa contra quién juega), 6 letras por contador.
+  if (r === 0) {
+    const bytes = [...new TextEncoder().encode(duoName(0).slice(0, 14))].slice(0, 18);
+    for (let k = 0; k < bytes.length; k += 6) writes.push(duelWrite(`${duel.me}nm${k / 6}`, bytes.slice(k, k + 6).reduce((v, x, j) => v + x * 256 ** j, 0)));
+  }
+  // La cabecera (puntos y nº de palabras) va la última: cuando el otro la ve, lo demás ya está.
+  Promise.all(writes).then(() => duelWrite(`${duel.me}${r}`, m.score * 64 + pos.length + 1));
 }
 function duelNeedsPoll() {
   return duel && duel.id && duel.mine.some((m, r) => m && !duel.theirs[r]);
+}
+async function duelFetchRound(d, r) {
+  const w = d.me === "a" ? "b" : "a", head = await duelRead(d.id, `${w}${r}`);
+  if (head === null) return false;
+  const n = (head - 1) % 64, score = Math.floor((head - 1) / 64);
+  const cells = await Promise.all(Array.from({ length: Math.ceil(n / 4) }, (_, k) => duelRead(d.id, `${w}${r}-${k}`)));
+  const sols = d.solsOf[r] || findSolutions(d.plates[r].combo, true), words = [];
+  for (let v of cells) for (let j = 0; j < 4 && v > 0; j++) { const x = (v % 8192) - 1; v = Math.floor(v / 8192); if (x >= 0 && sols[x] !== undefined) words.push(NORMS[sols[x]]); }
+  if (r === 0 && !d.nameKnown) {
+    const parts = await Promise.all([0, 1, 2].map((k) => duelRead(d.id, `${w}nm${k}`)));
+    const bytes = [];
+    for (let v of parts) for (let j = 0; j < 6 && v > 0; j++) { bytes.push(v % 256); v = Math.floor(v / 256); }
+    const name = new TextDecoder().decode(new Uint8Array(bytes)).trim();
+    if (name) d.rival.name = name.slice(0, 14);
+    d.nameKnown = true;
+  }
+  d.theirs[r] = { score, n, words };
+  return true;
 }
 function duelPoll() {
   const d = duel;
   if (!d || d.busy) return;
   if (!duelNeedsPoll()) return duelStopPoll();
   d.busy = true;
-  fetch(DUEL_FEED + d.id + "/json?poll=1&since=all", { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""))
-    .then((txt) => {
-      let changed = false;
-      for (const line of txt.split("\n")) {
-        try {
-          const ev = JSON.parse(line);
-          if (ev.event !== "message") continue;
-          const m = JSON.parse(ev.message);
-          if (m.w === d.me || !(m.r >= 0 && m.r < d.plates.length) || d.theirs[m.r]) continue;
-          d.theirs[m.r] = { score: m.s | 0, n: m.n | 0, words: Array.isArray(m.x) ? m.x.map(String) : [] };
-          if (m.nm) d.rival.name = String(m.nm).slice(0, 14);
-          changed = true;
-        } catch (e) { }
-      }
-      if (changed && duel === d && game && game.origin === "duel" && $("results").classList.contains("active")) renderDuelResult();
+  Promise.all(d.mine.map((m, r) => (m && !d.theirs[r] ? duelFetchRound(d, r) : false)))
+    .then((got) => {
+      if (got.some(Boolean) && duel === d && game && game.origin === "duel" && $("results").classList.contains("active")) renderDuelResult();
     }).catch(() => { }).finally(() => { d.busy = false; });
 }
 function duelStartPoll() {
@@ -2423,6 +2441,7 @@ function endGame(allFound) {
     if (!allFound) { game.loser = game.turn; game.loseWhy = game.loseWhy || "se quedó en blanco"; }
   } else if (game.origin === "duel") {
     duel.mine[duel.round] = { score: game.score, words: game.found.map((f) => NORMS[f.idx]) };
+    duel.solsOf[duel.round] = findSolutions(game.plates[0].combo, true);
     duelPublish(duel.round);
   } else if (!game.relax) {
     const k = freeKey(game.type, game.world);
