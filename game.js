@@ -1269,7 +1269,9 @@ function duelPublish(r) {
   if (!duel.id) return;
   const m = duel.mine[r];
   const body = JSON.stringify({ w: duel.me, nm: duoName(0), r, s: m.score, n: m.words.length, x: m.words.slice(0, 150) });
-  fetch(DUEL_FEED + duel.id, { method: "POST", body }).catch(() => { });
+  const id = duel.id;
+  // Si el navegador no deja mandarlo así, se manda como una imagen (petición sencilla que siempre sale).
+  fetch(DUEL_FEED + id, { method: "POST", body }).catch(() => { new Image().src = DUEL_FEED + id + "/publish?message=" + encodeURIComponent(body); });
 }
 function duelNeedsPoll() {
   return duel && duel.id && duel.mine.some((m, r) => m && !duel.theirs[r]);
