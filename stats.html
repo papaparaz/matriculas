@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Matrículas · Estadísticas del reto</title>
+<title>Matrículas · Estadísticas</title>
 <style>
   body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #14182b; color: #eef; }
   main { max-width: 480px; margin: 0 auto; padding: 24px 16px; }
@@ -17,31 +17,88 @@
   td.bar span { display: block; height: 10px; border-radius: 5px; background: #4caf50; min-width: 2px; }
   tr.total td { font-weight: bold; border-bottom: none; font-size: 1.1rem; }
   a { color: #8cf; }
+  h2 { font-size: 1.1rem; margin: 28px 0 4px; }
+  th { color: #9ab; font-weight: normal; font-size: .85rem; }
+  td small { color: #9ab; display: block; }
+  .tiles { display: flex; gap: 10px; margin-bottom: 8px; }
+  .tiles div { flex: 1; background: #1d2340; border-radius: 12px; padding: 12px; color: #9ab; font-size: .9rem; }
+  .tiles b { display: block; font-size: 1.8rem; color: #fff; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Matrícula del día</h1>
-  <p class="sub">Personas que han terminado el reto cada día</p>
-  <table><tbody id="rows"><tr><td>Cargando…</td></tr></tbody></table>
-  <p class="sub" style="margin-top:20px"><a href="./">Volver al juego</a></p>
+  <h1>Matrículas · Estadísticas</h1>
+  <p class="sub" id="state">Cargando…</p>
+  <div class="tiles">
+    <div><b id="people">–</b>personas esta semana</div>
+    <div><b id="plays">–</b>partidas esta semana</div>
+  </div>
+  <h2>Por semanas</h2>
+  <table><thead><tr><th>Semana del</th><th class="n">Personas</th><th class="n">Partidas</th></tr></thead><tbody id="weeks"></tbody></table>
+  <h2>Cuánto juega cada uno</h2>
+  <table><thead><tr><th>Jugador</th><th class="n">Esta semana</th><th class="n">Semana pasada</th><th class="n">Total</th></tr></thead><tbody id="players"></tbody></table>
+  <h2>Partidas por día</h2>
+  <table><tbody id="days"></tbody></table>
+  <p class="sub" style="margin-top:20px">Cada jugador es un móvil o un navegador, sin nombre. Quien juega en dos cuenta como dos. Todas las partidas se cuentan desde el 23 de diciembre de 2026; antes solo se contaban las Matrículas del día terminadas.</p>
+  <p class="sub"><a href="./">Volver al juego</a></p>
 </main>
 <script>
 // Solo lectura: usa «get» (no «hit»), así que mirar esta página no cuenta como partida.
-const API = "https://abacus.jasoncameron.dev", NS = "matriculas-reto", BUCKETS = 12, START = "2026-12-15";
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const get = (k) => fetch(`${API}/get/${NS}/${k}`).then((r) => (r.ok ? r.json() : { value: 0 })).then((j) => j.value || 0).catch(() => 0);
-const dayTotal = async (day) => (await Promise.all([...Array(BUCKETS).keys()].map((b) => get(`d${day.replace(/-/g, "")}-b${b}`)))).reduce((a, x) => a + x, 0);
+const API = "https://abacus.jasoncameron.dev", NS = "matriculas-reto";
+const KINDS = { normal: "normales", diaria: "del día", reto: "de reto", turnos: "por turnos" };
+// Matrículas del día terminadas antes de contarlo todo (del 15 al 22 de diciembre de 2026).
+const OLD_DAYS = { "20261215": 1, "20261216": 1, "20261217": 2, "20261219": 1 }, FIRST_DAY = "20261215", NEW_WEEK = "20261221";
+const $ = (id) => document.getElementById(id);
+const key = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+const back = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - n);
+const fmt = (d, o) => d.toLocaleDateString("es-ES", o);
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// El servicio admite 30 consultas cada 10 segundos: se piden de 5 en 5 y, si dice que esperemos, se repite.
+let active = 0; const waiting = [];
+async function get(k) {
+  if (active >= 5) await new Promise((r) => waiting.push(r)); else active++;
+  try {
+    for (let i = 0; i < 12; i++) {
+      const r = await fetch(`${API}/get/${NS}/${k}`, { cache: "no-store" }).catch(() => null);
+      if (r && r.ok) return (await r.json()).value || 0;
+      if (r && r.status === 404) return 0; // todavía no existe: nadie ha sumado
+      await wait(3000);
+    }
+    throw new Error("sin respuesta");
+  } finally { if (waiting.length) waiting.shift()(); else active--; }
+}
 (async () => {
+  const today = new Date(), monday = back(today, (today.getDay() + 6) % 7), week = key(monday), last = key(back(monday, 7));
+  const weeks = [];
+  for (let d = monday; key(d) >= "20261214" && weeks.length < 8; d = back(d, 7)) weeks.push(d);
+  const weekRows = await Promise.all(weeks.map(async (d) => {
+    const k = key(d);
+    if (k < NEW_WEEK) return { d, people: null, plays: sum(Object.values(OLD_DAYS)), detail: "solo Matrícula del día" };
+    const [people, ...n] = await Promise.all([get(`sem-${k}-personas`), ...Object.keys(KINDS).map((t) => get(`sem-${k}-${t}`))]);
+    return { d, people, plays: sum(n), detail: Object.values(KINDS).map((t, i) => (n[i] ? `${n[i]} ${t}` : "")).filter(Boolean).join(" · ") };
+  }));
+  $("people").textContent = weekRows[0].people; $("plays").textContent = weekRows[0].plays;
+  $("weeks").innerHTML = weekRows.map((w) => `<tr><td>${fmt(w.d, { day: "numeric", month: "short" })}<small>${w.detail}</small></td><td class="n">${w.people === null ? "–" : w.people}</td><td class="n">${w.plays}</td></tr>`).join("");
+
+  let me = 0;
+  try { me = JSON.parse(localStorage.getItem("matriculas.v1")).player || 0; } catch (e) { }
+  const total = await get("jugadores");
+  const players = await Promise.all(Array.from({ length: total }, async (_, i) => {
+    const n = i + 1, [now, prev, all] = await Promise.all([get(`jug-${n}-${week}`), get(`jug-${n}-${last}`), get(`jug-${n}`)]);
+    return { n, now, prev, all };
+  }));
+  players.sort((a, b) => b.now - a.now || b.all - a.all);
+  $("players").innerHTML = players.map((p) => `<tr><td>Jugador ${p.n}${p.n === me ? " (este móvil)" : ""}</td><td class="n">${p.now}</td><td class="n">${p.prev}</td><td class="n">${p.all}</td></tr>`).join("") ||
+    `<tr><td colspan="4">Todavía no ha jugado nadie desde que se cuenta todo.</td></tr>`;
+
   const days = [];
-  for (let d = new Date(START + "T12:00:00"), today = ymd(new Date()); ymd(d) <= today; d.setDate(d.getDate() + 1)) days.push(ymd(d));
-  const totals = await Promise.all(days.map(dayTotal));
-  const max = Math.max(1, ...totals), sum = totals.reduce((a, x) => a + x, 0);
-  const fmt = (day) => new Date(day + "T12:00:00").toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
-  document.getElementById("rows").innerHTML = days.map((day, i) => ({ day, n: totals[i] })).reverse().map(({ day, n }) =>
-    `<tr><td>${fmt(day)}</td><td class="bar"><span style="width:${(n / max) * 100}%"></span></td><td class="n">${n}</td></tr>`).join("") +
-    `<tr class="total"><td>Total</td><td></td><td class="n">${sum}</td></tr>`;
-})();
+  for (let d = today; key(d) >= FIRST_DAY && days.length < 14; d = back(d, 1)) days.push(d);
+  const counts = await Promise.all(days.map((d) => (key(d) < "20261223" ? OLD_DAYS[key(d)] || 0 : get(`dia-${key(d)}`))));
+  const max = Math.max(1, ...counts);
+  $("days").innerHTML = days.map((d, i) => `<tr><td>${fmt(d, { weekday: "short", day: "numeric", month: "short" })}</td><td class="bar"><span style="width:${(counts[i] / max) * 100}%"></span></td><td class="n">${counts[i]}</td></tr>`).join("");
+  $("state").textContent = `${total} ${total === 1 ? "jugador" : "jugadores"} en total`;
+})().catch(() => { $("state").textContent = "No se han podido leer todos los datos. Vuelve a abrir la página en un minuto."; });
 </script>
 </body>
 </html>
