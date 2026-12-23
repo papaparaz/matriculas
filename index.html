@@ -14,15 +14,16 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
 <!-- Versión: al publicar un cambio, subir este número aquí y en version.txt. Si el móvil tiene una copia vieja guardada, se recarga sola. -->
-<script>window.APP_VERSION = "20261221e";
+<script>window.APP_VERSION = "20261223a";
+var startUrl = location.href; // el juego quita el reto de la dirección al leerlo: al recargar hay que conservarlo
 fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (v) {
   v = v.trim();
   if (v && v !== window.APP_VERSION && sessionStorage.getItem("reloadedFor") !== v) {
     sessionStorage.setItem("reloadedFor", v);
-    var u = new URL(location.href); u.searchParams.set("v", v); location.replace(u.toString());
+    var u = new URL(startUrl); u.searchParams.set("v", v); location.replace(u.toString());
   }
 }).catch(function () { });</script>
-<link rel="stylesheet" href="style.css?v=20261221e">
+<link rel="stylesheet" href="style.css?v=20261223a">
 </head>
 <body>
 <div id="app">
@@ -97,12 +98,18 @@ fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { 
     </header>
     <div class="scroll">
       <div class="duo-names">
-        <label>Jugador 1<input id="duo-n1" maxlength="14" placeholder="Jugador 1" autocomplete="off"></label>
-        <label>Jugador 2<input id="duo-n2" maxlength="14" placeholder="Jugador 2" autocomplete="off"></label>
+        <label>Tu nombre<input id="duo-n1" maxlength="14" placeholder="Jugador 1" autocomplete="off"></label>
+        <label>El otro jugador<input id="duo-n2" maxlength="14" placeholder="Jugador 2" autocomplete="off"></label>
       </div>
-      <button class="btn free-item" id="duo-link"><span class="fi-main"><b>🔗 Reta a un amigo</b>
-        <span>Juega una matrícula y mándale un enlace: tu amigo jugará la misma y veréis quién saca más puntos.</span></span></button>
-      <button class="btn free-item" id="duo-turns"><span class="fi-main"><b>🔁 Por turnos en este móvil</b>
+      <button class="btn free-item" id="duo-resume" style="display:none"><span class="fi-main"><b>⏳ Reto a medias</b>
+        <span>Sigue donde lo dejaste o mira cómo ha quedado.</span></span></button>
+      <h3 class="duo-h">Cada uno en su móvil</h3>
+      <button class="btn free-item" id="duo-link"><span class="fi-main"><b>💬 Retar por WhatsApp</b>
+        <span>Le mandas un enlace y esperas a que acepte. Empezáis los dos a la vez con las mismas matrículas, al mejor de 3 rondas.</span></span></button>
+      <h3 class="duo-h">Los dos en este móvil</h3>
+      <button class="btn free-item" id="duo-pass"><span class="fi-main"><b>📱 Pasarse el móvil</b>
+        <span>Juega uno, le pasa el móvil al otro y juega la misma matrícula. Gana quien saque más puntos, al mejor de 3 rondas.</span></span></button>
+      <button class="btn free-item" id="duo-turns"><span class="fi-main"><b>🔁 Por turnos</b>
         <span>Una matrícula para los dos. Decid palabras por turnos: pierde el que se quede en blanco (<span id="duo-secs"></span> segundos) o repita una palabra.</span></span></button>
     </div>
   </section>
@@ -270,7 +277,7 @@ fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { 
         <button class="btn" id="duel-wait-resend">WhatsApp otra vez</button>
       </div>
       <button class="btn" id="duel-wait-other" style="width:100%;margin-top:10px">Mandar por otra app</button>
-      <button class="btn primary" id="duel-wait-go" style="width:100%;margin-top:10px">Jugar ya sin esperar</button>
+      <button class="btn" id="duel-wait-go" style="width:100%;margin-top:10px">Jugar ya sin esperar</button>
     </div>
   </div>
 
@@ -278,10 +285,32 @@ fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { 
   <div id="duel-in" class="overlay">
     <div class="card">
       <p id="duel-in-text"></p>
+      <div class="duo-names"><label>Tu nombre<input id="duel-in-name" maxlength="14" placeholder="Para que sepa quién eres" autocomplete="off"></label></div>
       <div class="row">
         <button class="btn" id="duel-in-no">Ahora no</button>
         <button class="btn primary" id="duel-in-go">¡Acepto!</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Reto a medias (se cerró o se recargó el juego) -->
+  <div id="duel-resume" class="overlay">
+    <div class="card">
+      <p id="duel-resume-text"></p>
+      <button class="btn primary" id="duel-resume-go">Seguir</button>
+      <div class="row">
+        <button class="btn" id="duel-resume-drop">Abandonar</button>
+        <button class="btn" id="duel-resume-later">Luego</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Los dos en el mismo móvil: a quién le toca -->
+  <div id="duel-pass" class="overlay">
+    <div class="card">
+      <p id="duel-pass-text"></p>
+      <button class="btn primary" id="duel-pass-go">Empezar</button>
+      <button class="btn" id="duel-pass-no">Dejarlo</button>
     </div>
   </div>
 
@@ -297,9 +326,9 @@ fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { 
 
   <div id="loading">Cargando diccionario…</div>
 </div>
-<script src="words.js?v=20261221e"></script>
-<script src="freq.js?v=20261221e"></script>
-<script src="game.js?v=20261221e"></script>
+<script src="words.js?v=20261223a"></script>
+<script src="freq.js?v=20261223a"></script>
+<script src="game.js?v=20261223a"></script>
 <!-- Estadísticas anónimas de visitas y partidas (GoatCounter: sin cookies ni datos personales) -->
 <script data-goatcounter="https://matriculas.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

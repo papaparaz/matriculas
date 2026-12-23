@@ -956,6 +956,7 @@ function show(name) {
   if (name === "map") renderMap();
   if (name === "free") renderFree();
   if (name === "dict") renderDict();
+  if (name === "duo") renderDuo();
   layoutCar();
   if (typeof musicUpdate === "function") musicUpdate();
 }
@@ -1234,6 +1235,7 @@ function shareDaily(day) {
 // Por turnos: una matrícula, cada jugador dice una palabra; pierde quien se queda en blanco o repite.
 const TURN_TIME = 15;
 const SITE_URL = "https://papaparaz.github.io/matriculas/";
+const myName = () => (save.settings.name1 || "").trim();
 const duoName = (i) => ((save.settings["name" + (i + 1)] || "").trim() || "Jugador " + (i + 1));
 function duoPlate() {
   const pool = POOLS[1];
@@ -1257,33 +1259,90 @@ function startDuel(d) {
   duel = Object.assign(d, { round: 0, mine: [], theirs: [], solsOf: [], counted: false, nameKnown: d.me === "b" });
   // Enlace antiguo con los puntos del otro: una sola ronda contra ese resultado.
   if (d.oldScore) duel.theirs[0] = { score: d.oldScore.score, n: d.oldScore.n, words: null };
+  saveDuel();
   startDuelRound();
 }
 function startDuelRound() {
   startGame({ origin: "duel", world: 1, type: "words", rival: duel.rival, replay: [duel.plates[duel.round]] });
 }
+// El reto a medias se guarda: si el móvil cierra o recarga la página, se puede seguir donde estaba.
+function saveDuel() {
+  if (!duel || duel.local || !duel.id) return;
+  const { id, me, rival, plates, round, mine, theirs, counted, nameKnown } = duel;
+  save.duel = { id, me, rival, plates, round, mine, theirs, counted, nameKnown, t: Date.now() };
+  persist();
+}
+function forgetDuel() { delete save.duel; persist(); }
+// Los dos en el mismo móvil: juega uno, le pasa el móvil al otro y juega la misma matrícula sin ver nada.
+// Quien empieza cambia en cada ronda.
+const localPlayer = () => (duel.turn + duel.round) % 2;
+function startLocalDuel() {
+  track("duelo-mismo-movil", "Duelo pasando el móvil");
+  duelStopPoll();
+  duel = { local: true, id: null, me: "a", rival: { name: duoName(1) }, plates: duelPlates(), round: 0, turn: 0, mine: [], theirs: [], solsOf: [] };
+  showPass();
+}
+function showPass() {
+  const who = escapeHtml(duoName(localPlayer())), other = escapeHtml(duoName(1 - localPlayer()));
+  $("duel-pass-text").innerHTML = `<small>Ronda ${duel.round + 1} de ${duel.plates.length}</small><br>` +
+    (duel.turn ? `📱 Pásale el móvil a <b>${who}</b>.<br><small>Va a jugar la misma matrícula. ${other}, no digas tus palabras.</small>`
+      : `📱 Empieza <b>${who}</b>.<br><small>${other}, no mires: luego juegas tú la misma matrícula.</small>`);
+  $("duel-pass-go").textContent = `Soy ${duoName(localPlayer())}, empezar`;
+  $("results").classList.remove("active");
+  $("duel-pass").classList.add("active");
+}
 function duelTitle() {
+  if (duel.local) return `${escapeHtml(duoName(localPlayer()))} · Ronda ${duel.round + 1}/${duel.plates.length}`;
   const who = duel.me === "b" ? "Reto de " + escapeHtml(duel.rival.name) : "Reto a " + escapeHtml(duel.rival.name);
   return who + (duel.plates.length > 1 ? ` · Ronda ${duel.round + 1}/${duel.plates.length}` : "");
 }
-const duelCell = (k) => `${RANK_API}/%s/${RANK_NS}/duelo-${duel.id}-${k}`;
-const duelWrite = (k, v) => fetch(duelCell(k).replace("%s", "create") + "?initializer=" + v, { cache: "no-store" }).catch(() => { });
-const duelRead = (id, k) => fetch(`${RANK_API}/get/${RANK_NS}/duelo-${id}-${k}`, { cache: "no-store" })
-  .then((r) => (r.ok ? r.json() : null)).then((j) => (j && typeof j.value === "number" ? j.value : null));
+const duelCell = (id, k) => `${RANK_API}/%s/${RANK_NS}/duelo-${id}${k ? "-" + k : ""}`;
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// Guarda un número. Si falla la conexión o hay demasiadas peticiones, lo intenta otra vez.
+// Si ya estaba guardado se queda el primero, así que repetir no estropea nada.
+async function duelWrite(id, k, v) {
+  for (let i = 0; i < 5; i++) {
+    try {
+      const r = await fetch(duelCell(id, k).replace("%s", "create") + "?initializer=" + v, { cache: "no-store" });
+      if (r.status !== 429 && r.status < 500) return true;
+    } catch (e) { }
+    await wait(1500 * (i + 1));
+  }
+  return false;
+}
+// null = todavía no existe. Si falla la conexión da error, para no confundirlo con «no existe».
+async function duelRead(id, k) {
+  const r = await fetch(duelCell(id, k).replace("%s", "get"), { cache: "no-store" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("abacus " + r.status);
+  const j = await r.json();
+  return typeof j.value === "number" ? j.value : null;
+}
+const duelHit = (id, k) => fetch(duelCell(id, k).replace("%s", "hit"), { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("abacus " + r.status); return r.json(); });
+// El nombre del que acepta, para que el que reta sepa contra quién juega: 6 letras por contador.
+function duelWriteName(id, name) {
+  const bytes = [...new TextEncoder().encode(name.slice(0, 14))].slice(0, 18), out = [];
+  for (let k = 0; k < bytes.length; k += 6) out.push(duelWrite(id, `bnm${k / 6}`, bytes.slice(k, k + 6).reduce((v, x, j) => v + x * 256 ** j, 0)));
+  return Promise.all(out);
+}
+async function duelReadName(id) {
+  const bytes = [];
+  for (let k = 0; k < 3; k++) {
+    let v = await duelRead(id, `bnm${k}`);
+    if (!v) break;
+    for (let j = 0; j < 6 && v > 0; j++) { bytes.push(v % 256); v = Math.floor(v / 256); }
+  }
+  return new TextDecoder().decode(new Uint8Array(bytes)).replace(/\uFFFD/g, "").trim().slice(0, 14);
+}
 function duelPublish(r) {
   if (!duel.id) return;
-  const m = duel.mine[r], sols = duel.solsOf[r];
+  const id = duel.id, me = duel.me, m = duel.mine[r], sols = duel.solsOf[r] || findSolutions(duel.plates[r].combo, true);
   const pos = m.words.map((w) => sols.findIndex((i) => NORMS[i] === w)).filter((x) => x >= 0 && x < 8192).slice(0, DUEL_MAX_WORDS);
   const cells = [];
   for (let k = 0; k < pos.length; k += 4) cells.push(pos.slice(k, k + 4).reduce((v, x, j) => v + (x + 1) * 8192 ** j, 0));
-  const writes = cells.map((v, k) => duelWrite(`${duel.me}${r}-${k}`, v));
-  // El nombre del que acepta (para que el que reta sepa contra quién juega), 6 letras por contador.
-  if (r === 0) {
-    const bytes = [...new TextEncoder().encode(duoName(0).slice(0, 14))].slice(0, 18);
-    for (let k = 0; k < bytes.length; k += 6) writes.push(duelWrite(`${duel.me}nm${k / 6}`, bytes.slice(k, k + 6).reduce((v, x, j) => v + x * 256 ** j, 0)));
-  }
+  const writes = cells.map((v, k) => duelWrite(id, `${me}${r}-${k}`, v));
   // La cabecera (puntos y nº de palabras) va la última: cuando el otro la ve, lo demás ya está.
-  Promise.all(writes).then(() => duelWrite(`${duel.me}${r}`, m.score * 64 + pos.length + 1));
+  Promise.all(writes).then(() => duelWrite(id, `${me}${r}`, m.score * 64 + pos.length + 1));
 }
 function duelNeedsPoll() {
   return duel && duel.id && duel.mine.some((m, r) => m && !duel.theirs[r]);
@@ -1296,11 +1355,8 @@ async function duelFetchRound(d, r) {
   const sols = d.solsOf[r] || findSolutions(d.plates[r].combo, true), words = [];
   for (let v of cells) for (let j = 0; j < 4 && v > 0; j++) { const x = (v % 8192) - 1; v = Math.floor(v / 8192); if (x >= 0 && sols[x] !== undefined) words.push(NORMS[sols[x]]); }
   if (r === 0 && !d.nameKnown) {
-    const parts = await Promise.all([0, 1, 2].map((k) => duelRead(d.id, `${w}nm${k}`)));
-    const bytes = [];
-    for (let v of parts) for (let j = 0; j < 6 && v > 0; j++) { bytes.push(v % 256); v = Math.floor(v / 256); }
-    const name = new TextDecoder().decode(new Uint8Array(bytes)).trim();
-    if (name) d.rival.name = name.slice(0, 14);
+    const name = await duelReadName(d.id);
+    if (name) d.rival.name = name;
     d.nameKnown = true;
   }
   d.theirs[r] = { score, n, words };
@@ -1313,7 +1369,10 @@ function duelPoll() {
   d.busy = true;
   Promise.all(d.mine.map((m, r) => (m && !d.theirs[r] ? duelFetchRound(d, r) : false)))
     .then((got) => {
-      if (got.some(Boolean) && duel === d && game && game.origin === "duel" && $("results").classList.contains("active")) renderDuelResult();
+      if (!got.some(Boolean) || duel !== d) return;
+      saveDuel();
+      if ($("duel-resume").classList.contains("active")) return renderResume();
+      if (game && game.origin === "duel" && $("results").classList.contains("active")) renderDuelResult();
     }).catch(() => { }).finally(() => { d.busy = false; });
 }
 function duelStartPoll() {
@@ -1341,33 +1400,41 @@ function rivalRecord(name) {
   const k = name.trim().toLowerCase();
   return save.rivals[k] || (save.rivals[k] = { w: 0, l: 0, d: 0 });
 }
+// Quién gana el reto entero. Al enseñarlo, el reto queda terminado y se apunta en el marcador.
+function duelFinalLines(d, t) {
+  const rv = escapeHtml(d.rival.name);
+  if (d.local) return [t.win ? `🏆 ¡${t.win > 0 ? escapeHtml(duoName(0)) : rv} gana el duelo!` : "🤝 ¡Empate total!"];
+  const lines = [t.win > 0 ? "🏆 ¡Has ganado el reto!" : t.win < 0 ? `🏆 ${rv} gana el reto` : "🤝 ¡Empate total!"];
+  const rec = rivalRecord(d.rival.name);
+  if (!d.counted) { d.counted = true; rec[t.win > 0 ? "w" : t.win < 0 ? "l" : "d"]++; }
+  if (save.duel && save.duel.id === d.id) delete save.duel;
+  persist();
+  lines.push(`<small>Contra ${rv} llevas ${rec.w} ${rec.w === 1 ? "victoria" : "victorias"}, ${rec.l} ${rec.l === 1 ? "derrota" : "derrotas"}` +
+    (rec.d ? ` y ${rec.d} ${rec.d === 1 ? "empate" : "empates"}` : "") + "</small>");
+  return lines;
+}
 // Texto del resultado del reto en la pantalla final (y lista de palabras con las del rival marcadas).
 function renderDuelResult() {
   const d = duel, r = d.round, N = d.plates.length, rv = escapeHtml(d.rival.name);
-  const a = d.mine[r], b = d.theirs[r], t = duelTally();
+  const a = d.mine[r], b = d.theirs[r], t = duelTally(), me = d.local ? escapeHtml(duoName(0)) : "tú";
+  if (d.local) game.foundSet = new Set(a.words);
   const lines = [];
   if (!b) lines.push(`⏳ Esperando a que ${rv} termine ${N > 1 ? "esta ronda" : "su partida"}…`);
   else {
-    lines.push((a.score > b.score ? "✅ Ganas" : a.score < b.score ? "❌ Gana " + rv : "🤝 Empate en") + (N > 1 ? ` la ronda ${r + 1}` : "") +
-      `: tú ${a.score} · ${rv} ${b.score} puntos`);
+    lines.push((a.score > b.score ? (d.local ? `✅ Gana ${me}` : "✅ Ganas") : a.score < b.score ? (d.local ? "✅ Gana " : "❌ Gana ") + rv : "🤝 Empate en") + (N > 1 ? ` la ronda ${r + 1}` : "") +
+      `: ${me} ${a.score} · ${rv} ${b.score} puntos`);
     if (b.words) {
       const mine = new Set(a.words), theirs = new Set(b.words);
       const both = a.words.filter((w) => theirs.has(w)).length;
-      lines.push(`<small>Las dos: ${both} · solo tú: ${mine.size - both} · solo ${rv}: ${theirs.size - both}</small>`);
+      lines.push(`<small>Las dos: ${both} · solo ${me}: ${mine.size - both} · solo ${rv}: ${theirs.size - both}</small>`);
     }
   }
-  if (N > 1 && t.both) lines.push(`Rondas: tú ${t.me} · ${rv} ${t.them}` + (t.done ? "" : ` <small>(${t.ms} a ${t.ts} puntos)</small>`));
-  if (r === N - 1 && t.done) {
-    lines.push(t.win > 0 ? "🏆 ¡Has ganado el reto!" : t.win < 0 ? `🏆 ${rv} gana el reto` : "🤝 ¡Empate total!");
-    const rec = rivalRecord(d.rival.name);
-    if (!d.counted) { d.counted = true; rec[t.win > 0 ? "w" : t.win < 0 ? "l" : "d"]++; persist(); }
-    lines.push(`<small>Contra ${rv} llevas ${rec.w} ${rec.w === 1 ? "victoria" : "victorias"}, ${rec.l} ${rec.l === 1 ? "derrota" : "derrotas"}` +
-      (rec.d ? ` y ${rec.d} ${rec.d === 1 ? "empate" : "empates"}` : "") + "</small>");
-  }
+  if (N > 1 && t.both) lines.push(`Rondas: ${me} ${t.me} · ${rv} ${t.them}` + (t.done ? "" : ` <small>(${t.ms} a ${t.ts} puntos)</small>`));
+  if (r === N - 1 && t.done) lines.push(...duelFinalLines(d, t));
   $("res-unlock").innerHTML = lines.join("<br>");
   game.rivalWords = b && b.words ? new Set(b.words) : null;
   $("res-sol-title").innerHTML = "Todas las soluciones " + (game.rivalWords
-    ? `<small><span class="key-me">tuyas</span> <span class="key-rival">de ${rv}</span></small>` : "<small>toca una para ver su definición</small>");
+    ? `<small><span class="key-me">${d.local ? "de " + me : "tuyas"}</span> <span class="key-rival">de ${rv}</span></small>` : "<small>toca una para ver su definición</small>");
   renderSolutions(SOL_PAGE);
   const last = r === N - 1;
   $("res-next").textContent = "Ronda " + (r + 2);
@@ -1403,13 +1470,22 @@ function shareLink(text) {
 }
 // Abre la app de WhatsApp con el mensaje escrito: se elige el amigo y se pulsa Enviar.
 // (Desde el menú de compartir del iPhone, WhatsApp a veces no lo manda hasta que se abre la app.)
+// En el móvil se abre la app sin pasar por wa.me: así no queda otra pestaña tapando el juego y, al volver,
+// la espera sigue en pantalla.
 function sendWhatsApp(text) {
-  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
+  const t = encodeURIComponent(text);
+  if (/iPhone|iPod|Android/.test(navigator.userAgent)) location.href = "whatsapp://send?text=" + t;
+  else window.open("https://wa.me/?text=" + t, "_blank");
 }
-// «Reta a un amigo»: primero se manda el enlace con la matrícula y luego se juega la misma.
-// La partida no empieza hasta que el amigo abre el enlace y acepta: lo sabemos por un contador anónimo
-// (abacus, el mismo servicio que la comparación del reto diario) con una clave única para cada reto.
-let duelWait = null;
+// «Reta a un amigo», como en las partidas de ajedrez por enlace (Lichess): el reto queda guardado 24 horas,
+// los dos esperan en una sala y la partida empieza cuando están los dos delante, con la misma cuenta atrás.
+// Todo va por contadores anónimos de abacus con la clave del reto:
+//   duelo-ID      visitas de quien acepta (1 = aceptado; más = ya lo cogió otra persona)
+//   duelo-ID-bp   latido del que acepta: sube mientras tiene la sala abierta
+//   duelo-ID-go   hora a la que empiezan los dos; 1 = cancelado por quien reta, 2 = rechazado
+// La sala se guarda en save.duelWait, porque el móvil puede recargar la página al ir a WhatsApp y volver.
+const DUEL_TTL = 24 * 3600 * 1000;
+const DUEL_POLL = 2500;
 // La matrícula va disfrazada en el enlace (m=...) para que nadie la vea antes de jugar.
 const encodePlate = (p) => ((comboIndex(p.combo) * 10000 + Number(p.digits)) * 7919 + 12345).toString(36);
 function decodePlate(m) {
@@ -1419,52 +1495,168 @@ function decodePlate(m) {
   if (i >= 8000) return null;
   return { combo: comboFromIndex(i), digits: String(x % 10000).padStart(4, "0") };
 }
-const duelKey = (id) => `${RANK_API}/%s/${RANK_NS}/duelo-${id}`;
+let room = null; // sala abierta: { timer, busy, beat, counting, lock }
 function sendChallenge() {
-  const plates = duelPlates(), me = duoName(0), id = Math.random().toString(36).slice(2, 10);
-  const url = SITE_URL + "?" + new URLSearchParams({ m: plates.map(encodePlate).join("-"), de: me, r: id }).toString();
-  const text = `🚗 ${me} te reta a Matrículas al mejor de ${DUEL_ROUNDS} rondas: las mismas matrículas para los dos, sorpresa hasta que empecemos. ¿Quién forma más palabras? Juega aquí:`;
+  const plates = duelPlates(), me = myName(), id = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+  const q = { m: plates.map(encodePlate).join("-"), r: id };
+  if (me) q.de = me;
+  const text = `🚗 ${me ? me + " te reta" : "Te reto"} a Matrículas al mejor de ${DUEL_ROUNDS} rondas: las mismas matrículas para los dos, sorpresa hasta que empecemos. ¿Quién forma más palabras? Juega aquí:`;
   track("duelo-enlace", "Reto enviado");
-  stopDuelWait();
-  duelWait = { plates, id, msg: text + "\n" + url, timer: null };
-  $("duel-wait-text").innerHTML = `Reto enviado. La matrícula la veréis los dos al empezar.<br><br>⏳ Esperando a que tu amigo abra el enlace y acepte…<br><small>La partida empezará sola en cuanto lo haga.</small>`;
+  const w = { role: "a", id, plates, rival: { name: "tu amigo" }, t: Date.now(), msg: text + "\n" + SITE_URL + "?" + new URLSearchParams(q).toString() };
+  openRoom(w);
+  sendWhatsApp(w.msg);
+}
+function openRoom(w) {
+  closeRoom();
+  save.duelWait = w; persist();
+  room = { timer: setInterval(roomTick, DUEL_POLL) };
+  renderRoom();
   $("duel-wait").classList.add("active");
-  sendWhatsApp(duelWait.msg);
-  duelWait.timer = setInterval(pollDuel, 3000);
+  keepAwake();
+  roomTick();
 }
-function pollDuel() {
-  const w = duelWait;
-  if (!w || w.busy) return;
-  w.busy = true;
-  fetch(duelKey(w.id).replace("%s", "get"), { cache: "no-store" }).then((r) => (r.ok ? r.json() : { value: 0 }))
-    .then((j) => { if (duelWait === w && j.value > 0) duelReady(); }).catch(() => { }).finally(() => { w.busy = false; });
+// Cierra la sala. Con un mensaje, lo deja en pantalla para que se sepa qué ha pasado.
+function closeRoom(msg) {
+  if (room) { clearInterval(room.timer); clearInterval(room.counting); if (room.lock) room.lock.release().catch(() => { }); }
+  room = null;
+  if (save.duelWait) { delete save.duelWait; persist(); }
+  if (msg) { $("duel-wait-text").innerHTML = msg; roomButtons(false, false, "Cerrar"); }
+  $("duel-wait").classList.toggle("active", !!msg);
 }
-function duelReady() {
-  const { plates, id } = duelWait;
-  stopDuelWait();
-  $("duel-wait-text").innerHTML = `✅ ¡Tu amigo ha aceptado el reto!<br><b id="duel-count" style="font-size:40px">3</b>`;
-  $("duel-wait").classList.add("active");
-  let n = 3;
-  const t = setInterval(() => {
-    n--;
-    if (n > 0) { $("duel-count").textContent = n; sfx.key(); return; }
-    clearInterval(t);
-    $("duel-wait").classList.remove("active");
-    startDuel({ id, me: "a", rival: { name: "tu amigo" }, plates });
-  }, 1000);
+// Que la pantalla no se apague mientras se espera (si el móvil lo permite).
+function keepAwake() {
+  const r = room;
+  if (navigator.wakeLock) navigator.wakeLock.request("screen").then((l) => { if (room === r && r) r.lock = l; else l.release(); }).catch(() => { });
 }
-function stopDuelWait() {
-  if (duelWait) clearInterval(duelWait.timer);
-  duelWait = null;
-  $("duel-wait").classList.remove("active");
+function roomButtons(send, go, no) {
+  $("duel-wait-resend").style.display = $("duel-wait-other").style.display = send ? "" : "none";
+  $("duel-wait-go").style.display = go ? "" : "none";
+  $("duel-wait-no").style.display = no ? "" : "none";
+  $("duel-wait-no").textContent = no || "";
 }
-$("duel-wait-no").addEventListener("click", () => { sfx.key(); stopDuelWait(); });
-$("duel-wait-resend").addEventListener("click", () => { if (duelWait) sendWhatsApp(duelWait.msg); });
-$("duel-wait-other").addEventListener("click", () => { if (duelWait) shareLink(duelWait.msg); });
-$("duel-wait-go").addEventListener("click", () => {
-  const w = duelWait; stopDuelWait();
-  if (w) startDuel({ id: w.id, me: "a", rival: { name: "tu amigo" }, plates: w.plates });
+function renderRoom() {
+  const w = save.duelWait, rv = escapeHtml(w.rival.name), Rv = rv[0].toUpperCase() + rv.slice(1);
+  $("duel-wait-text").innerHTML = w.role === "a"
+    ? (!w.accepted ? `⏳ <b>Esperando a que tu amigo acepte…</b><br><small>Manda el mensaje en WhatsApp y vuelve aquí. La partida empieza sola cuando estéis los dos.<br>El reto dura 24 horas: si cierras el juego, al abrirlo otra vez seguirá esperando.</small>`
+      : `✅ <b>¡${Rv} ha aceptado!</b><br><small>Ahora mismo no tiene el juego delante. En cuanto vuelva, empezáis los dos.</small>`)
+    : (!w.accepted ? "⏳ Conectando con el reto…"
+      : `✅ <b>¡Reto aceptado!</b><br>⏳ Esperando a ${rv}…<br><small>Empezáis los dos a la vez en cuanto ${rv} tenga el juego delante. No cierres esta pantalla.</small>`);
+  roomButtons(w.role === "a" && !w.accepted, w.role === "a" || !!w.accepted, "Cancelar");
+}
+async function roomTick() {
+  const w = save.duelWait, r = room;
+  if (!w || !r || r.busy || r.counting || document.hidden) return;
+  const gone = () => room !== r || r.counting;
+  if (Date.now() - w.t > DUEL_TTL) return closeRoom("⌛ El reto ha caducado: han pasado más de 24 horas.");
+  r.busy = true;
+  try {
+    const go = await duelRead(w.id, "go");
+    if (gone()) return;
+    if (go === 1 || go === 2) return closeRoom(w.role === "a" ? "🙅 Tu amigo no puede jugar ahora." : "El reto está cancelado. ¡Rétale tú!");
+    if (w.role === "b" && !w.accepted) {
+      await duelWriteName(w.id, myName());
+      if (gone()) return;
+      const again = w.tried;   // si el primer intento se cortó, la visita de antes era nuestra
+      w.tried = true; persist();
+      const n = (await duelHit(w.id)).value;
+      if (gone()) return;
+      if (n > 1 && !again) return closeRoom("Este reto ya lo ha aceptado otra persona. ¡Manda tú uno nuevo!");
+      w.accepted = true; persist(); renderRoom();
+    }
+    if (go) return countDown(go);
+    if (w.role === "b") { await duelHit(w.id, "bp"); return; }
+    if (!w.accepted) {
+      if (!(await duelRead(w.id) > 0) || gone()) return;
+      const name = await duelReadName(w.id).catch(() => "");
+      if (gone()) return;
+      if (name) w.rival.name = name;
+      w.accepted = true; persist();
+      sfx.star(); vibrate([80, 60, 80]);
+      renderRoom();
+    }
+    // Aceptado: se empieza cuando el latido del otro sube entre dos miradas, o sea, cuando está delante.
+    const beat = (await duelRead(w.id, "bp")) || 0;
+    if (gone()) return;
+    if (r.beat !== undefined && beat > r.beat) {
+      const at = Date.now() + 4000;
+      await duelWrite(w.id, "go", at);
+      if (!gone()) countDown(at);
+    }
+    r.beat = beat;
+  } catch (e) { /* sin conexión: se intenta otra vez en la siguiente vuelta */ }
+  finally { r.busy = false; }
+}
+function countDown(at) {
+  const w = save.duelWait, r = room, now = Date.now(), late = now - at > 15000;
+  // Los relojes de los dos móviles pueden no ir iguales: nunca menos de 1 segundo ni más de 4.
+  const end = Math.min(Math.max(at, now + (late ? 3000 : 1000)), now + 4000);
+  const rv = escapeHtml(w.rival.name);
+  let shown = 0;
+  roomButtons(false, false, "");
+  const step = () => {
+    const n = Math.ceil((end - Date.now()) / 1000);
+    if (n <= 0) return enterDuel();
+    if (n === shown) return;
+    shown = n; sfx.key();
+    $("duel-wait-text").innerHTML = (late ? `${rv[0].toUpperCase() + rv.slice(1)} ya ha empezado. ¡Te toca!` : "✅ ¡Ya estáis los dos!") + `<br><b id="duel-count" style="font-size:40px">${n}</b>`;
+  };
+  r.counting = setInterval(step, 100);
+  step();
+}
+function enterDuel() {
+  const { id, role, rival, plates } = save.duelWait;
+  closeRoom();
+  startDuel({ id, me: role, rival, plates });
+}
+$("duel-wait-no").addEventListener("click", () => {
+  sfx.key();
+  const w = room && save.duelWait;
+  if (w) duelWrite(w.id, "go", w.role === "a" ? 1 : 2);
+  closeRoom();
 });
+$("duel-wait-resend").addEventListener("click", () => { if (save.duelWait) sendWhatsApp(save.duelWait.msg); });
+$("duel-wait-other").addEventListener("click", () => { if (save.duelWait) shareLink(save.duelWait.msg); });
+$("duel-wait-go").addEventListener("click", () => {
+  if (!save.duelWait) return;
+  duelWrite(save.duelWait.id, "go", Date.now());
+  enterDuel();
+});
+// Al volver de WhatsApp se mira al momento, sin esperar a la siguiente vuelta.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (room) { room.beat = undefined; keepAwake(); roomTick(); }
+  else duelPoll();
+});
+// Reto a medias: seguir en la ronda que toca o ver cómo ha quedado.
+function showResume() {
+  const s = save.duel;
+  if (!s) return;
+  duelStopPoll();
+  duel = Object.assign({}, s, { mine: s.mine.slice(), theirs: s.theirs.slice(), solsOf: [] });
+  duel.mine.forEach((m, r) => { if (m && !duel.theirs[r]) duelPublish(r); });   // por si no llegó a enviarse
+  renderResume();
+  $("duel-resume").classList.add("active");
+  duelStartPoll();
+}
+function renderResume() {
+  const d = duel, t = duelTally(), rv = escapeHtml(d.rival.name), left = d.mine.length < d.plates.length;
+  const score = `Rondas: tú ${t.me} · ${rv} ${t.them}`;
+  $("duel-resume-text").innerHTML = left ? `Tienes un reto a medias contra <b>${rv}</b>.<br>Te toca la ronda ${d.mine.length + 1} de ${d.plates.length}.` + (t.both ? `<br><small>${score}</small>` : "")
+    : t.done ? [`Reto contra <b>${rv}</b>`, score, ...duelFinalLines(d, t)].join("<br>")
+    : `⏳ Ya has jugado tus rondas contra <b>${rv}</b>. Falta que termine las suyas.` + (t.both ? `<br><small>${score}</small>` : "");
+  $("duel-resume-go").style.display = left ? "" : "none";
+  $("duel-resume-later").textContent = left ? "Luego" : "Cerrar";
+  $("duel-resume-drop").style.display = t.done ? "none" : "";
+}
+function closeResume() { sfx.key(); $("duel-resume").classList.remove("active"); duelStopPoll(); renderDuo(); }
+$("duel-resume-go").addEventListener("click", () => {
+  $("duel-resume").classList.remove("active");
+  duel.round = duel.mine.length;
+  startDuelRound();
+});
+$("duel-resume-later").addEventListener("click", closeResume);
+$("duel-resume-drop").addEventListener("click", () => { forgetDuel(); closeResume(); duel = null; });
+function renderDuo() { $("duo-resume").style.display = save.duel ? "" : "none"; }
 function shareResult() {
   const g = game, b = g.brag;
   if (!b) return;
@@ -1502,6 +1694,10 @@ for (const i of [0, 1]) {
   inp.addEventListener("input", () => { save.settings["name" + (i + 1)] = inp.value.trim(); persist(); });
 }
 $("duo-link").addEventListener("click", () => { sfx.key(); sendChallenge(); });
+$("duo-resume").addEventListener("click", () => { sfx.key(); showResume(); });
+$("duo-pass").addEventListener("click", () => { sfx.key(); startLocalDuel(); });
+$("duel-pass-no").addEventListener("click", () => { sfx.key(); $("duel-pass").classList.remove("active"); show("duo"); });
+$("duel-pass-go").addEventListener("click", () => { $("duel-pass").classList.remove("active"); startDuelRound(); });
 $("duo-turns").addEventListener("click", () => { sfx.key(); startTurns(); });
 // Reto recibido: ?c=PRT&d=1234&p=85&n=7&de=Ana
 let incomingDuel = null;
@@ -1519,6 +1715,9 @@ let incomingDuel = null;
       rival: { name: (q.get("de") || "Tu amigo").slice(0, 14), score: q.has("p") ? parseInt(q.get("p"), 10) || 0 : null,
       id: /^[a-z0-9]{4,12}$/.test(q.get("r") || "") ? q.get("r") : null, n: parseInt(q.get("n"), 10) || 0 },
     };
+    // Mi propio enlace, o uno que ya había aceptado: se sigue donde estaba.
+    const id = incomingDuel.rival.id;
+    if (id && [save.duelWait, save.duel].some((x) => x && x.id === id)) incomingDuel = null;
     history.replaceState(null, "", location.pathname);
   } catch (e) { }
 })();
@@ -1527,19 +1726,33 @@ function showIncomingDuel() {
   const { plates, rival } = incomingDuel, plate = plates[0];
   $("duel-in-text").innerHTML = `<b>${escapeHtml(rival.name)}</b> te reta ` + (rival.score === null
     ? "a Matrículas" + (plates.length > 1 ? ` al mejor de ${plates.length} rondas, cada una con una matrícula distinta` : "") +
-      ". La matrícula saldrá al aceptar, a la vez para los dos.<br>¿Cuántos puntos sacas?"
+      ". La matrícula os sale a los dos a la vez.<br>¿Aceptas?"
     : `con esta matrícula:<br>${miniPlate(plate)}Ha sacado <b>${rival.score} puntos</b> (${rival.n} ${rival.n === 1 ? "palabra" : "palabras"}).<br>¿Le ganas?`);
+  $("duel-in-name").value = myName();
   $("duel-in").classList.add("active");
 }
-$("duel-in-no").addEventListener("click", () => $("duel-in").classList.remove("active"));
+$("duel-in-no").addEventListener("click", () => {
+  $("duel-in").classList.remove("active");
+  if (incomingDuel.rival.id) duelWrite(incomingDuel.rival.id, "go", 2);
+});
 $("duel-in-go").addEventListener("click", () => {
   $("duel-in").classList.remove("active");
-  // Avisa a quien mandó el reto de que ya puede empezar.
-  if (incomingDuel.rival.id) fetch(duelKey(incomingDuel.rival.id).replace("%s", "hit"), { cache: "no-store" }).catch(() => { });
+  const name = $("duel-in-name").value.trim();
+  if (name) { save.settings.name1 = $("duo-n1").value = name; persist(); }
   const { plates, rival } = incomingDuel;
-  startDuel({ id: rival.id, me: "b", rival: { name: rival.name }, plates,
+  if (rival.id && rival.score === null) return openRoom({ role: "b", id: rival.id, plates, rival: { name: rival.name }, t: Date.now() });
+  startDuel({ id: null, me: "b", rival: { name: rival.name }, plates,
     oldScore: rival.score === null ? null : { score: rival.score, n: rival.n } });
 });
+// Al abrir el juego: un reto recibido, la sala en la que se estaba esperando o un reto a medias.
+function openPendingDuel() {
+  const old = (x) => x && Date.now() - x.t > DUEL_TTL;
+  if (old(save.duelWait)) delete save.duelWait;
+  if (old(save.duel)) delete save.duel;
+  if (incomingDuel) return showIncomingDuel();
+  if (save.duelWait) return openRoom(save.duelWait);
+  if (save.duel) showResume();
+}
 
 function startGame(cfg) {
   const W = WORLDS[cfg.world];
@@ -2440,9 +2653,12 @@ function endGame(allFound) {
   } else if (game.origin === "turns") {
     if (!allFound) { game.loser = game.turn; game.loseWhy = game.loseWhy || "se quedó en blanco"; }
   } else if (game.origin === "duel") {
-    duel.mine[duel.round] = { score: game.score, words: game.found.map((f) => NORMS[f.idx]) };
+    const words = game.found.map((f) => NORMS[f.idx]), mineNow = !duel.local || localPlayer() === 0;
+    (mineNow ? duel.mine : duel.theirs)[duel.round] = { score: game.score, n: words.length, words };
     duel.solsOf[duel.round] = findSolutions(game.plates[0].combo, true);
     duelPublish(duel.round);
+    saveDuel();
+    game.passOn = duel.local && duel.turn === 0;   // falta el otro: no se enseñan las soluciones
   } else if (!game.relax) {
     const k = freeKey(game.type, game.world);
     const prev = save.free[k] || 0;
@@ -2457,6 +2673,7 @@ function endGame(allFound) {
   game.brag = (game.origin === "stage" || game.origin === "free") && game.score > 0 &&
     (record || stars === 3 || allFound || unlockMsg.startsWith("🔓 ¡Nueva") || unlockMsg.startsWith("🏆"))
     ? { record, stars, allFound, unlockMsg } : null;
+  if (game.passOn) { duel.turn = 1; return void setTimeout(showPass, 900); }
   setTimeout(() => showResults({ stars, record, unlockMsg, allFound }), 700);
 }
 
@@ -2506,6 +2723,9 @@ function showResults({ stars, record, unlockMsg, allFound }) {
     sub = (g.loser === undefined ? "¡Empate! Habéis dicho todas las palabras posibles."
       : `¡Gana ${g.names[1 - g.loser]}! ${g.names[g.loser]} ${g.loseWhy}.`) +
       ` · ${g.names[0]}: ${counts[0]} · ${g.names[1]}: ${counts[1]} palabras`;
+    $("res-score").parentElement.style.display = "none";
+  } else if (g.origin === "duel" && duel.local) {
+    sub = `Ronda ${duel.round + 1} de ${duel.plates.length} · ${duoName(0)}: ${duel.mine[duel.round].n} · ${duoName(1)}: ${duel.theirs[duel.round].n} palabras de ${total}`;
     $("res-score").parentElement.style.display = "none";
   } else $("res-score").parentElement.style.display = "";
   $("res-sub").textContent = sub;
@@ -2668,12 +2888,13 @@ $("daily-btn").addEventListener("click", () => {
   startDaily();
 });
 $("res-retry").addEventListener("click", () => {
+  if (game.origin === "duel" && duel.local) return startLocalDuel();
   if (game.origin === "duel") { duelStopPoll(); $("results").classList.remove("active"); show("duo"); return sendChallenge(); }
   if (game.origin === "turns") return startTurns();
   if (game.origin === "stage") startStage(game.world, game.stage); else startFree(game.world, []);
 });
 $("res-next").addEventListener("click", () => {
-  if (game.origin === "duel") { duel.round++; return startDuelRound(); }
+  if (game.origin === "duel") { duel.round++; if (duel.local) { duel.turn = 0; return showPass(); } return startDuelRound(); }
   if (game.origin === "free") return startFree(game.world);
   const nx = nextStage(game.world, game.stage);
   if (nx) startStage(nx[0], nx[1]);
@@ -2936,5 +3157,5 @@ function loop(now) {
 
 show("home");
 $("loading").classList.add("gone");
-showIncomingDuel();
+openPendingDuel();
 requestAnimationFrame(loop);
