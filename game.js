@@ -1162,6 +1162,29 @@ function track(path, title) {
   } catch (e) { }
 }
 
+// Contadores propios (abacus) para la página ?stats. Se cuenta cada partida, de cualquier tipo, en cuanto sale
+// una palabra o se termina. Cada móvil recibe un número de jugador la primera vez (sin nombres ni datos personales).
+// Claves: jugadores (cuántos hay) · dia-AAAAMMDD · sem-LUNES-<tipo> · sem-LUNES-personas · jug-N · jug-N-LUNES
+const STATS_KIND = { stage: "normal", free: "normal", daily: "diaria", duel: "reto", turns: "turnos" };
+let statsQueue = Promise.resolve();
+function countPlay() {
+  if (!game || game.counted) return;
+  game.counted = true;
+  const now = new Date(), day = todayKey(now).replace(/-/g, "");
+  const week = todayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7)).replace(/-/g, "");
+  const kind = game.origin === "duel" && duel.local ? "turnos" : STATS_KIND[game.origin];   // mismo móvil
+  const hit = (k) => fetch(`${RANK_API}/hit/${RANK_NS}/${k}`, { cache: "no-store", keepalive: true })
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((j) => j.value);
+  // De una en una: así dos partidas seguidas no piden dos números de jugador.
+  statsQueue = statsQueue.then(async () => {
+    const sends = [hit(`dia-${day}`), hit(`sem-${week}-${kind}`)];
+    if (!save.player) { save.player = await hit("jugadores"); persist(); }
+    sends.push(hit(`jug-${save.player}`), hit(`jug-${save.player}-${week}`));
+    if (save.playerWeek !== week) sends.push(hit(`sem-${week}-personas`).then(() => { save.playerWeek = week; persist(); }));
+    await Promise.allSettled(sends);
+  }).catch(() => { });
+}
+
 // Reto diario: la misma matrícula para todo el mundo cada día (como Wordle), una sola partida al día.
 function todayKey(d = new Date()) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 function dailyPlate(key) {
@@ -1777,6 +1800,7 @@ function startGame(cfg) {
     running: true,
     paused: false,
     busy: false,                   // cambiando de coche
+    counted: false,                // ya sumada en las estadísticas
     input: "",
     lastTick: 0,
   });
@@ -2264,6 +2288,7 @@ function submitWord() {
   const prevStars = currentStars();
   game.found.push({ idx, pts, plate: game.cur, stem: st, root: rel ? rel.idx : -1 });
   game.foundSet.add(w);
+  countPlay();
   game.score += pts;
   game.input = "";
   if (game.type !== "words") p.word = { idx, pts };
@@ -2624,6 +2649,7 @@ const freeKey = (type, w) => (type === "words" ? String(w) : type + "-" + w);
 function endGame(allFound) {
   if (!game.running) return;
   game.running = false;
+  countPlay();
   cancelVoice();
   musicUpdate();
   sfx.end(); vibrate([60, 60, 120]);

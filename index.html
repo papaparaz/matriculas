@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
 <!-- Versión: al publicar un cambio, subir este número aquí y en version.txt. Si el móvil tiene una copia vieja guardada, se recarga sola. -->
-<script>window.APP_VERSION = "20261223a";
+<script>window.APP_VERSION = "20261223b";
 var startUrl = location.href; // el juego quita el reto de la dirección al leerlo: al recargar hay que conservarlo
 fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (v) {
   v = v.trim();
@@ -23,7 +23,7 @@ fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { 
     var u = new URL(startUrl); u.searchParams.set("v", v); location.replace(u.toString());
   }
 }).catch(function () { });</script>
-<link rel="stylesheet" href="style.css?v=20261223a">
+<link rel="stylesheet" href="style.css?v=20261223b">
 </head>
 <body>
 <div id="app">
@@ -182,7 +182,7 @@ fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { 
       <label class="toggle"><span>Nombres propios<small>Personas, pueblos y países. Puntúan la mitad.</small></span><input type="checkbox" id="opt-proper"><i></i></label>
       <button class="btn danger" id="reset-progress">Borrar progreso</button>
       <p class="small">Diccionario: lemas del Diccionario de la lengua española (RAE), <span id="dict-size"></span> palabras utilizables. Nombres propios: <span id="proper-size"></span> (nombres y apellidos frecuentes del INE, municipios, provincias, comunidades y países).</p>
-      <p class="small">Estadísticas: el juego cuenta de forma anónima las visitas y las partidas (con GoatCounter), sin cookies ni datos personales.</p>
+      <p class="small">Estadísticas: el juego cuenta de forma anónima las visitas y las partidas (con GoatCounter y Abacus), sin cookies ni datos personales. Cada móvil recibe un número de jugador por orden de llegada, sin nombre.</p>
     </div>
   </section>
 
@@ -326,9 +326,9 @@ fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { 
 
   <div id="loading">Cargando diccionario…</div>
 </div>
-<script src="words.js?v=20261223a"></script>
-<script src="freq.js?v=20261223a"></script>
-<script src="game.js?v=20261223a"></script>
+<script src="words.js?v=20261223b"></script>
+<script src="freq.js?v=20261223b"></script>
+<script src="game.js?v=20261223b"></script>
 <!-- Estadísticas anónimas de visitas y partidas (GoatCounter: sin cookies ni datos personales) -->
 <script data-goatcounter="https://matriculas.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
