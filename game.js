@@ -1442,17 +1442,15 @@ function renderDuelResult() {
   const a = d.mine[r], b = d.theirs[r], t = duelTally(), me = d.local ? escapeHtml(duoName(0)) : "tú";
   if (d.local) game.foundSet = new Set(a.words);
   const lines = [];
-  if (!b) lines.push(`⏳ Esperando a que ${rv} termine ${N > 1 ? "esta ronda" : "su partida"}…`);
+  // Pepe quiere solo las palabras de cada uno. Los puntos salen únicamente si deciden en contra de las palabras.
+  const words = (m) => `${m.n} ${m.n === 1 ? "palabra" : "palabras"}`, Me = me[0].toUpperCase() + me.slice(1);
+  if (!b) lines.push(`${Me}: ${words(a)}`, `⏳ Esperando a que ${rv} termine ${N > 1 ? "esta ronda" : "su partida"}…`);
   else {
     lines.push((a.score > b.score ? (d.local ? `✅ Gana ${me}` : "✅ Ganas") : a.score < b.score ? (d.local ? "✅ Gana " : "❌ Gana ") + rv : "🤝 Empate en") + (N > 1 ? ` la ronda ${r + 1}` : "") +
-      `: ${me} ${a.score} · ${rv} ${b.score} puntos`);
-    if (b.words) {
-      const mine = new Set(a.words), theirs = new Set(b.words);
-      const both = a.words.filter((w) => theirs.has(w)).length;
-      lines.push(`<small>Las dos: ${both} · solo ${me}: ${mine.size - both} · solo ${rv}: ${theirs.size - both}</small>`);
-    }
+      (Math.sign(a.score - b.score) !== Math.sign(a.n - b.n) ? ` <small>(por puntos: ${a.score} a ${b.score})</small>` : ""),
+      `${Me}: ${words(a)} · ${rv}: ${words(b)}`);
   }
-  if (N > 1 && t.both) lines.push(`Rondas: ${me} ${t.me} · ${rv} ${t.them}` + (t.done ? "" : ` <small>(${t.ms} a ${t.ts} puntos)</small>`));
+  if (N > 1 && t.both) lines.push(`Rondas: ${me} ${t.me} · ${rv} ${t.them}`);
   if (r === N - 1 && t.done) lines.push(...duelFinalLines(d, t));
   $("res-unlock").innerHTML = lines.join("<br>");
   game.rivalWords = b && b.words ? new Set(b.words) : null;
@@ -1476,7 +1474,7 @@ function shareDuel() {
   const d = duel, me = duoName(0), t = duelTally(), N = d.plates.length;
   const ms = d.mine.reduce((s, m) => s + (m ? m.score : 0), 0);
   let text = `🚗 Reto de Matrículas${N > 1 ? " al mejor de " + N : ""}\n` +
-    d.plates.map((p, r) => `${p.digits} ${p.combo}: ${me} ${d.mine[r] ? d.mine[r].score : "-"}` + (d.theirs[r] ? ` · ${d.rival.name} ${d.theirs[r].score}` : "")).join("\n");
+    d.plates.map((p, r) => `${p.digits} ${p.combo}: ${me} ${d.mine[r] ? d.mine[r].n : "-"}` + (d.theirs[r] ? ` · ${d.rival.name} ${d.theirs[r].n}` : "") + " palabras").join("\n");
   if (t.done) text += "\n" + (t.win > 0 ? `🏆 ¡Gana ${me}` : t.win < 0 ? `🏆 Gana ${d.rival.name}` : "🤝 ¡Empate") + (N > 1 ? ` ${Math.max(t.me, t.them)}-${Math.min(t.me, t.them)}` : "") + "!";
   else if (!d.id) {
     // Sin reto en directo: el enlace lleva los puntos para que el otro juegue la misma matrícula.
@@ -2816,15 +2814,14 @@ function showResults({ stars, record, unlockMsg, allFound }) {
     const need = total ? Math.min(thr, total) : thr;
     sub += ` · Necesitas ${need} para pasar`;
   }
-  if (g.origin === "duel" && duel.plates.length > 1) sub = `Ronda ${duel.round + 1} de ${duel.plates.length} · ` + sub;
+  if (g.origin === "duel" && duel.plates.length > 1) sub = `Ronda ${duel.round + 1} de ${duel.plates.length}`;
   if (g.origin === "turns") {
     const counts = [0, 1].map((i) => g.found.filter((_, k) => k % 2 === i).length);
     sub = (g.loser === undefined ? "¡Empate! Habéis dicho todas las palabras posibles."
       : `¡Gana ${g.names[1 - g.loser]}! ${g.names[g.loser]} ${g.loseWhy}.`) +
       ` · ${g.names[0]}: ${counts[0]} · ${g.names[1]}: ${counts[1]} palabras`;
     $("res-score").parentElement.style.display = "none";
-  } else if (g.origin === "duel" && duel.local) {
-    sub = `Ronda ${duel.round + 1} de ${duel.plates.length} · ${duoName(0)}: ${duel.mine[duel.round].n} · ${duoName(1)}: ${duel.theirs[duel.round].n} palabras de ${total}`;
+  } else if (g.origin === "duel") {
     $("res-score").parentElement.style.display = "none";
   } else $("res-score").parentElement.style.display = "";
   $("res-sub").textContent = sub;
