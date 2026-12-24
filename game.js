@@ -1260,9 +1260,9 @@ const TURN_TIME = 15;
 const SITE_URL = "https://papaparaz.github.io/matriculas/";
 const myName = () => (save.settings.name1 || "").trim();
 const duoName = (i) => ((save.settings["name" + (i + 1)] || "").trim() || "Jugador " + (i + 1));
-function duoPlate() {
+function duoPlate(rng = Math.random) {
   const pool = POOLS[1];
-  return { combo: comboFromIndex(pool[Math.floor(Math.random() * pool.length)]), digits: randomDigits(Math.random) };
+  return { combo: comboFromIndex(pool[Math.floor(rng() * pool.length)]), digits: randomDigits(rng) };
 }
 // Un reto se juega al mejor de 3 rondas, cada una con una matrícula distinta.
 // Al acabar cada ronda, cada uno guarda sus puntos y sus palabras en contadores anónimos de abacus
@@ -1271,9 +1271,9 @@ function duoPlate() {
 const DUEL_ROUNDS = 3;
 const DUEL_MAX_WORDS = 40;
 let duel = null; // { id, me: "a" (reta) | "b" (acepta), rival: { name }, plates, round, mine: [], theirs: [] }
-function duelPlates() {
+function duelPlates(rng) {
   const out = [];
-  while (out.length < DUEL_ROUNDS) { const p = duoPlate(); if (!out.some((q) => q.combo === p.combo)) out.push(p); }
+  while (out.length < DUEL_ROUNDS) { const p = duoPlate(rng); if (!out.some((q) => q.combo === p.combo)) out.push(p); }
   return out;
 }
 function startDuel(d) {
@@ -1462,7 +1462,9 @@ function renderDuelResult() {
   const last = r === N - 1;
   $("res-next").textContent = "Ronda " + (r + 2);
   $("res-next").style.display = last ? "none" : "";
-  $("res-retry").style.display = last ? "" : "none";
+  // La revancha sale cuando han terminado los dos: antes, empezarla borraría este reto a medias.
+  $("res-retry").style.display = last && (t.done || !d.id) ? "" : "none";
+  if (last && t.done && d.id && !d.local) watchRematch(d);
   $("res-share").style.display = last ? "" : "none";
   duelStartPoll();
 }
@@ -1505,6 +1507,7 @@ function sendWhatsApp(text) {
 // Todo va por contadores anónimos de abacus con la clave del reto:
 //   duelo-ID      visitas de quien acepta (1 = aceptado; más = ya lo cogió otra persona)
 //   duelo-ID-bp   latido del que acepta: sube mientras tiene la sala abierta
+//   duelo-ID-ask  quien retó la primera vez pide la revancha (ver startRematch)
 //   duelo-ID-go   hora a la que empiezan los dos; 1 = cancelado por quien reta, 2 = rechazado
 // La sala se guarda en save.duelWait, porque el móvil puede recargar la página al ir a WhatsApp y volver.
 const DUEL_TTL = 24 * 3600 * 1000;
@@ -1529,6 +1532,66 @@ function sendChallenge() {
   openRoom(w);
   sendWhatsApp(w.msg);
 }
+// Revancha sin mandar otro enlace: los dos móviles sacan del reto anterior la misma clave nueva (la de antes
+// más v1, v2…) y, de esa clave, las mismas matrículas. Cada uno mantiene su papel: quien aceptó vuelve a
+// «aceptar» al pulsar Revancha y quien retó deja su aviso en -ask.
+async function rematchId(id) {
+  const base = id.replace(/v\d+$/, "");
+  let n = id === base ? 0 : Number(id.slice(base.length + 1));
+  // Las revanchas canceladas se saltan.
+  for (let go = 1; go === 1 || go === 2; go = await duelRead(`${base}v${n}`, "go")) n++;
+  return `${base}v${n}`;
+}
+const rematchPlates = (id) => duelPlates(mulberry32([...id].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) | 0, 7)));
+let rematchBusy = false;
+async function startRematch() {
+  if (rematchBusy) return;
+  rematchBusy = true;
+  const d = duel, me = myName();
+  try {
+    const id = await rematchId(d.id), plates = rematchPlates(id);
+    if (duel !== d) return;
+    // El enlace solo hace falta si el otro ya ha cerrado el juego. Quien lo abre toma el papel que falta (y).
+    const q = { m: plates.map(encodePlate).join("-"), r: id };
+    if (me) q.de = me;
+    if (d.me === "b") q.y = "a";
+    track("duelo-revancha", "Revancha");
+    if (d.me === "a") duelWrite(id, "ask", 1);
+    duelStopPoll();
+    for (const o of ["results", "duel-resume"]) $(o).classList.remove("active");
+    show("duo");
+    openRoom({ role: d.me, id, plates, rival: { name: d.rival.name }, t: Date.now(), rematch: true, tried: true,
+      msg: `🚗 ${me ? me + " quiere" : "Quiero"} la revancha en Matrículas. ¿Juegas?\n${SITE_URL}?${new URLSearchParams(q)}` });
+  } catch (e) { $("res-unlock").innerHTML = $("duel-resume-text").innerHTML = "📡 No hay conexión. Prueba otra vez."; }
+  finally { rematchBusy = false; }
+}
+// Con el reto terminado, se mira si el otro ha pedido la revancha para decírselo a este jugador.
+let rematchTimer = null;
+function watchRematch(d) {
+  if (d.watching) return;
+  d.watching = true;
+  clearInterval(rematchTimer);
+  const until = Date.now() + 15 * 60 * 1000;
+  let busy = false;
+  const stop = () => clearInterval(timer);
+  const timer = rematchTimer = setInterval(async () => {
+    if (duel !== d || room || Date.now() > until) return stop();
+    if (busy || document.hidden) return;
+    busy = true;
+    try {
+      const asked = await duelRead(await rematchId(d.id), d.me === "a" ? "" : "ask");
+      if (!asked || duel !== d || room || rematchBusy) return;
+      const results = $("results").classList.contains("active");
+      if (!results && (current === "game" || document.querySelector(".overlay.active:not(#duel-resume)"))) return;
+      stop();
+      d.asked = true;
+      sfx.star(); vibrate([80, 60, 80]);
+      if (results) $("res-retry").textContent = "¡Aceptar revancha!";
+      else { renderResume(); $("duel-resume").classList.add("active"); }
+    } catch (e) { /* sin conexión: se mira en la siguiente vuelta */ }
+    finally { busy = false; }
+  }, 4000);
+}
 function openRoom(w) {
   closeRoom();
   save.duelWait = w; persist();
@@ -1542,6 +1605,8 @@ function openRoom(w) {
 function closeRoom(msg) {
   if (room) { clearInterval(room.timer); clearInterval(room.counting); if (room.lock) room.lock.release().catch(() => { }); }
   room = null;
+  // Revancha cancelada: se vuelve a mirar por si el otro la pide después.
+  if (save.duelWait && save.duelWait.rematch && duel && duel.watching) { duel.watching = duel.asked = false; watchRematch(duel); }
   if (save.duelWait) { delete save.duelWait; persist(); }
   if (msg) { $("duel-wait-text").innerHTML = msg; roomButtons(false, false, "Cerrar"); }
   $("duel-wait").classList.toggle("active", !!msg);
@@ -1559,12 +1624,15 @@ function roomButtons(send, go, no) {
 }
 function renderRoom() {
   const w = save.duelWait, rv = escapeHtml(w.rival.name), Rv = rv[0].toUpperCase() + rv.slice(1);
-  $("duel-wait-text").innerHTML = w.role === "a"
+  $("duel-wait-text").innerHTML = w.rematch
+    ? `🔁 <b>Revancha</b><br>⏳ Esperando a que ${rv} pulse Revancha…<br><small>La partida empieza sola en cuanto estéis los dos. Si ya ha cerrado el juego, avísale por WhatsApp.</small>`
+    : w.role === "a"
     ? (!w.accepted ? `⏳ <b>Esperando a que tu amigo acepte…</b><br><small>Manda el mensaje en WhatsApp y vuelve aquí. La partida empieza sola cuando estéis los dos.<br>El reto dura 24 horas: si cierras el juego, al abrirlo otra vez seguirá esperando.</small>`
       : `✅ <b>¡${Rv} ha aceptado!</b><br><small>Ahora mismo no tiene el juego delante. En cuanto vuelva, empezáis los dos.</small>`)
     : (!w.accepted ? "⏳ Conectando con el reto…"
       : `✅ <b>¡Reto aceptado!</b><br>⏳ Esperando a ${rv}…<br><small>Empezáis los dos a la vez en cuanto ${rv} tenga el juego delante. No cierres esta pantalla.</small>`);
-  roomButtons(w.role === "a" && !w.accepted, w.role === "a" || !!w.accepted, "Cancelar");
+  $("duel-wait-resend").textContent = w.rematch ? "Avisar por WhatsApp" : "WhatsApp otra vez";
+  roomButtons(w.rematch || (w.role === "a" && !w.accepted), w.role === "a" || !!w.accepted, "Cancelar");
 }
 async function roomTick() {
   const w = save.duelWait, r = room;
@@ -1575,7 +1643,7 @@ async function roomTick() {
   try {
     const go = await duelRead(w.id, "go");
     if (gone()) return;
-    if (go === 1 || go === 2) return closeRoom(w.role === "a" ? "🙅 Tu amigo no puede jugar ahora." : "El reto está cancelado. ¡Rétale tú!");
+    if (go === 1 || go === 2) return closeRoom(w.rematch ? `🙅 ${escapeHtml(w.rival.name)} no puede jugar ahora.` : w.role === "a" ? "🙅 Tu amigo no puede jugar ahora." : "El reto está cancelado. ¡Rétale tú!");
     if (w.role === "b" && !w.accepted) {
       await duelWriteName(w.id, myName());
       if (gone()) return;
@@ -1662,17 +1730,21 @@ function showResume() {
   duelStartPoll();
 }
 function renderResume() {
-  const d = duel, t = duelTally(), rv = escapeHtml(d.rival.name), left = d.mine.length < d.plates.length;
+  const d = duel, t = duelTally(), rv = escapeHtml(d.rival.name), left = d.mine.length < d.plates.length, again = t.done && !!d.id;
   const score = `Rondas: tú ${t.me} · ${rv} ${t.them}`;
   $("duel-resume-text").innerHTML = left ? `Tienes un reto a medias contra <b>${rv}</b>.<br>Te toca la ronda ${d.mine.length + 1} de ${d.plates.length}.` + (t.both ? `<br><small>${score}</small>` : "")
     : t.done ? [`Reto contra <b>${rv}</b>`, score, ...duelFinalLines(d, t)].join("<br>")
     : `⏳ Ya has jugado tus rondas contra <b>${rv}</b>. Falta que termine las suyas.` + (t.both ? `<br><small>${score}</small>` : "");
-  $("duel-resume-go").style.display = left ? "" : "none";
+  if (d.asked) $("duel-resume-text").innerHTML = `🔁 <b>¡${rv} quiere la revancha!</b>`;
+  $("duel-resume-go").style.display = left || again ? "" : "none";
+  $("duel-resume-go").textContent = left ? "Seguir" : "Revancha";
+  if (again) watchRematch(d);
   $("duel-resume-later").textContent = left ? "Luego" : "Cerrar";
   $("duel-resume-drop").style.display = t.done ? "none" : "";
 }
 function closeResume() { sfx.key(); $("duel-resume").classList.remove("active"); duelStopPoll(); renderDuo(); }
 $("duel-resume-go").addEventListener("click", () => {
+  if (duelTally().done) return void startRematch();
   $("duel-resume").classList.remove("active");
   duel.round = duel.mine.length;
   startDuelRound();
@@ -1737,6 +1809,7 @@ let incomingDuel = null;
       plates: plates.length ? plates : [plate],
       rival: { name: (q.get("de") || "Tu amigo").slice(0, 14), score: q.has("p") ? parseInt(q.get("p"), 10) || 0 : null,
       id: /^[a-z0-9]{4,12}$/.test(q.get("r") || "") ? q.get("r") : null, n: parseInt(q.get("n"), 10) || 0 },
+      role: q.get("y") === "a" ? "a" : "b",
     };
     // Mi propio enlace, o uno que ya había aceptado: se sigue donde estaba.
     const id = incomingDuel.rival.id;
@@ -1763,7 +1836,7 @@ $("duel-in-go").addEventListener("click", () => {
   const name = $("duel-in-name").value.trim();
   if (name) { save.settings.name1 = $("duo-n1").value = name; persist(); }
   const { plates, rival } = incomingDuel;
-  if (rival.id && rival.score === null) return openRoom({ role: "b", id: rival.id, plates, rival: { name: rival.name }, t: Date.now() });
+  if (rival.id && rival.score === null) return openRoom({ role: incomingDuel.role, id: rival.id, plates, rival: { name: rival.name }, t: Date.now() });
   startDuel({ id: null, me: "b", rival: { name: rival.name }, plates,
     oldScore: rival.score === null ? null : { score: rival.score, n: rival.n } });
 });
@@ -2915,6 +2988,7 @@ $("daily-btn").addEventListener("click", () => {
 });
 $("res-retry").addEventListener("click", () => {
   if (game.origin === "duel" && duel.local) return startLocalDuel();
+  if (game.origin === "duel" && duel.id) return void startRematch();
   if (game.origin === "duel") { duelStopPoll(); $("results").classList.remove("active"); show("duo"); return sendChallenge(); }
   if (game.origin === "turns") return startTurns();
   if (game.origin === "stage") startStage(game.world, game.stage); else startFree(game.world, []);
